@@ -6,6 +6,8 @@ $success = '';
 $old = ['full_name' => '', 'email' => '', 'phone' => ''];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    verify_csrf_or_redirect('register.php');
+
     $old['full_name'] = trim((string) ($_POST['full_name'] ?? ''));
     $old['email'] = trim((string) ($_POST['email'] ?? ''));
     $old['phone'] = trim((string) ($_POST['phone'] ?? ''));
@@ -27,7 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = 'Email sudah terdaftar.';
         } else {
             $hashed = password_hash($password, PASSWORD_DEFAULT);
-            $stmt = mysqli_prepare($conn, 'INSERT INTO users (full_name, email, password, phone) VALUES (?, ?, ?, ?)');
+            $stmt = mysqli_prepare($conn, "INSERT INTO users (full_name, email, password, phone, role) VALUES (?, ?, ?, ?, 'customer')");
             mysqli_stmt_bind_param($stmt, 'ssss', $old['full_name'], $old['email'], $hashed, $old['phone']);
             if (mysqli_stmt_execute($stmt)) {
                 $success = 'Registrasi berhasil! Silakan login.';

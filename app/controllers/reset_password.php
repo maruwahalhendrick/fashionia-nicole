@@ -4,11 +4,14 @@ declare(strict_types=1);
 $token = (string) ($_GET['token'] ?? '');
 $error = '';
 $success = '';
-$validToken = isset($_SESSION['password_reset_token'], $_SESSION['password_reset_user'], $_SESSION['password_reset_expires'])
+$validToken = $token !== ''
+    && isset($_SESSION['password_reset_token'], $_SESSION['password_reset_user'], $_SESSION['password_reset_expires'])
     && hash_equals((string) $_SESSION['password_reset_token'], $token)
     && strtotime((string) $_SESSION['password_reset_expires']) >= time();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $validToken) {
+    verify_csrf_or_redirect('reset_password.php?token=' . urlencode($token));
+
     $password = (string) ($_POST['password'] ?? '');
     $confirm = (string) ($_POST['confirm_password'] ?? '');
 

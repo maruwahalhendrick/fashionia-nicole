@@ -1,185 +1,191 @@
 <?php
-session_start();
-require_once "config/database.php";
+declare(strict_types=1);
 
-// Make sure the customer is logged in
-if (!isset($_SESSION["user_id"])) {
-    header("Location: login.php");
+require_once __DIR__ . '/includes/bootstrap.php';
+
+require_login('login.php');
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Location: checkout.php');
     exit();
 }
 
-// Accept checkout form submission only
-if ($_SERVER["REQUEST_METHOD"] !== "POST") {
-    header("Location: checkout.php");
-    exit();
-}
+verify_csrf_or_redirect('checkout.php');
 
-$user_id = (int) $_SESSION["user_id"];
+$userId = (int) $_SESSION['user_id'];
+$recipientName = trim((string) ($_POST['recipient_name'] ?? ''));
+$phone = trim((string) ($_POST['phone'] ?? ''));
+$fullAddress = trim((string) ($_POST['full_address'] ?? ''));
+$city = trim((string) ($_POST['city'] ?? ''));
+$paymentMethod = trim((string) ($_POST['payment_method'] ?? ''));
+$voucherInput = trim((string) ($_POST['voucher_code'] ?? ''));
 
-$recipient_name = trim($_POST["recipient_name"] ?? "");
-$phone = trim($_POST["phone"] ?? "");
-$full_address = trim($_POST["full_address"] ?? "");
-$city = trim($_POST["city"] ?? "");
-$payment_method = trim($_POST["payment_method"] ?? "");
-
+$allowedPaymentMethods = ['COD', 'Bank Transfer', 'E-Wallet'];
 if (
-    $recipient_name === "" ||
-    $phone === "" ||
-    $full_address === "" ||
-    $city === "" ||
-    !in_array($payment_method, ["COD", "Bank Transfer", "E-Wallet"], true)
+    $recipientName === '' ||
+    $phone === '' ||
+    $fullAddress === '' ||
+    $city === '' ||
+    !in_array($paymentMethod, $allowedPaymentMethods, true)
 ) {
-    die("Please complete all checkout information.");
+    set_flash('error', 'Mohon lengkapi seluruh informasi pengiriman dan metode pembayaran.');
+    header('Location: checkout.php');
+    exit();
 }
 
-// Get the customer's cart
-$sql = "SELECT c.cart_id
-        FROM carts c
-        WHERE c.user_id = ?";
-
-$stmt = mysqli_prepare($conn, $sql);
-mysqli_stmt_bind_param($stmt, "i", $user_id);
-mysqli_stmt_execute($stmt);
-$result = mysqli_stmt_get_result($stmt);
-$cart = mysqli_fetch_assoc($result);
-mysqli_stmt_close($stmt);
+$cStmt = mysqli_prepare($conn, 'SELECT cart_id FROM carts WHERE user_id = ?');
+mysqli_stmt_bind_param($cStmt, 'i', $userId);
+mysqli_stmt_execute($cStmt);
+$cRes = mysqli_stmt_get_result($cStmt);
+$cart = $cRes ? mysqli_fetch_assoc($cRes) : null;
+mysqli_stmt_close($cStmt);
 
 if (!$cart) {
-    die("Your shopping cart is empty.");
+    set_flash('error', 'Keranjang belanja Anda kosong.');
+    header('Location: cart.php');
+    exit();
 }
 
-$cart_id = (int) $cart["cart_id"];
+$cartId = (int) $cart['cart_id'];
 
-// Get cart products
-$sql = "SELECT ci.product_id, ci.quantity,
-               p.product_name, p.price, p.stock
-        FROM cart_items ci
-        JOIN products p ON ci.product_id = p.product_id
-        WHERE ci.cart_id = ?";
-
-$stmt = mysqli_prepare($conn, $sql);
-mysqli_stmt_bind_param($stmt, "i", $cart_id);
-mysqli_stmt_execute($stmt);
-$result = mysqli_stmt_get_result($stmt);
+$iStmt = mysqli_prepare(
+    $conn,
+    'SELECT ci.product_id, ci.quantity, ci.selected_size, ci.selected_color,
+            p.product_name, p.price, p.cost_price, p.stock
+     FROM cart_items ci
+     JOIN products p ON ci.product_id = p.product_id
+     WHERE ci.cart_id = ?'
+);
+mysqli_stmt_bind_param($iStmt, 'i', $cartId);
+mysqli_stmt_execute($iStmt);
+$iRes = mysqli_stmt_get_result($iStmt);
 
 $items = [];
-$total = 0;
-
-while ($item = mysqli_fetch_assoc($result)) {
-    if ($item["quantity"] > $item["stock"]) {
-        die("Insufficient stock for " . htmlspecialchars($item["product_name"]));
+$subtotal = 0.0;
+while ($iRes && ($row = mysqli_fetch_assoc($iRes))) {
+    if ((int) $row['quantity'] > (int) $row['stock']) {
+        mysqli_stmt_close($iStmt);
+        set_flash('error', 'Stok tidak mencukupi untuk produk ' . $row['product_name'] . '.');
+        header('Location: cart.php');
+        exit();
     }
-
-    $items[] = $item;
-    $total += $item["price"] * $item["quantity"];
+    $items[] = $row;
+    $subtotal += (float) $row['price'] * (int) $row['quantity'];
 }
-
-mysqli_stmt_close($stmt);
+mysqli_stmt_close($iStmt);
 
 if (empty($items)) {
-    die("Your shopping cart is empty.");
+    set_flash('error', 'Keranjang belanja Anda kosong.');
+    header('Location: cart.php');
+    exit();
 }
 
-// Start saving the order
+// Validate optional voucher code before opening transaction
+$voucherCheck = validate_voucher($conn, $voucherInput, $subtotal);
+if (!$voucherCheck['valid']) {
+    set_flash('error', (string) ($voucherCheck['error'] ?? 'Kode voucher tidak valid.'));
+    header('Location: checkout.php');
+    exit();
+}
+
+$appliedVoucherCode = $voucherCheck['voucher'] ? (string) $voucherCheck['voucher']['voucher_code'] : null;
+$discountAmount = (float) $voucherCheck['discount'];
+$totalAmount = max(0.0, round($subtotal - $discountAmount, 2));
+
 mysqli_begin_transaction($conn);
 
 try {
-    // Save delivery address
-    $sql = "INSERT INTO addresses
-            (user_id, recipient_name, phone, full_address, city)
-            VALUES (?, ?, ?, ?, ?)";
-
-    $stmt = mysqli_prepare($conn, $sql);
-    mysqli_stmt_bind_param(
-        $stmt, "issss",
-        $user_id, $recipient_name, $phone, $full_address, $city
+    // 1. Save delivery address
+    $addrStmt = mysqli_prepare(
+        $conn,
+        'INSERT INTO addresses (user_id, recipient_name, phone, full_address, city) VALUES (?, ?, ?, ?, ?)'
     );
-    mysqli_stmt_execute($stmt);
-    $address_id = mysqli_insert_id($conn);
-    mysqli_stmt_close($stmt);
+    mysqli_stmt_bind_param($addrStmt, 'issss', $userId, $recipientName, $phone, $fullAddress, $city);
+    if (!mysqli_stmt_execute($addrStmt)) {
+        throw new RuntimeException('Gagal menyimpan alamat pengiriman.');
+    }
+    $addressId = (int) mysqli_insert_id($conn);
+    mysqli_stmt_close($addrStmt);
 
-    // Create order number
-    $order_number = "FASH" . date("YmdHis") . rand(100, 999);
+    // 2. Generate collision-resistant order number
+    $orderNumber = 'FASH' . date('YmdHis') . strtoupper(bin2hex(random_bytes(2)));
 
-    // Save order
-    $sql = "INSERT INTO orders
-            (user_id, address_id, order_number, total_amount, order_status)
-            VALUES (?, ?, ?, ?, 'Pending')";
-
-    $stmt = mysqli_prepare($conn, $sql);
-    mysqli_stmt_bind_param(
-        $stmt, "iisd",
-        $user_id, $address_id, $order_number, $total
+    // 3. Save order header
+    $ordStmt = mysqli_prepare(
+        $conn,
+        "INSERT INTO orders (user_id, address_id, order_number, voucher_code, discount_amount, total_amount, order_status)
+         VALUES (?, ?, ?, ?, ?, ?, 'Pending')"
     );
-    mysqli_stmt_execute($stmt);
-    $order_id = mysqli_insert_id($conn);
-    mysqli_stmt_close($stmt);
+    mysqli_stmt_bind_param($ordStmt, 'iissdd', $userId, $addressId, $orderNumber, $appliedVoucherCode, $discountAmount, $totalAmount);
+    if (!mysqli_stmt_execute($ordStmt)) {
+        throw new RuntimeException('Gagal membuat pesanan.');
+    }
+    $orderId = (int) mysqli_insert_id($conn);
+    mysqli_stmt_close($ordStmt);
 
-    // Save each product in the order
-    $sql = "INSERT INTO order_items
-            (order_id, product_id, product_name, quantity, price)
-            VALUES (?, ?, ?, ?, ?)";
-
-    $stmt = mysqli_prepare($conn, $sql);
+    // 4. Save each order item AND deduct stock atomically inside the loop
+    $itemStmt = mysqli_prepare(
+        $conn,
+        'INSERT INTO order_items (order_id, product_id, product_name, quantity, price, cost_price, selected_size, selected_color)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+    );
+    $stockStmt = mysqli_prepare(
+        $conn,
+        'UPDATE products SET stock = stock - ? WHERE product_id = ? AND stock >= ?'
+    );
 
     foreach ($items as $item) {
-        mysqli_stmt_bind_param(
-            $stmt, "iisid",
-            $order_id,
-            $item["product_id"],
-            $item["product_name"],
-            $item["quantity"],
-            $item["price"]
-        );
-        mysqli_stmt_execute($stmt);
-    }// Deduct purchased quantity from product stock
-$stock_sql = "UPDATE products SET stock = stock - ?
-              WHERE product_id = ? AND stock >= ?";
+        $prodId = (int) $item['product_id'];
+        $prodName = (string) $item['product_name'];
+        $qty = (int) $item['quantity'];
+        $price = (float) $item['price'];
+        $costPrice = (float) ($item['cost_price'] ?? 0);
+        $size = $item['selected_size'] ?? null;
+        $color = $item['selected_color'] ?? null;
 
-$stock_stmt = mysqli_prepare($conn, $stock_sql);
+        mysqli_stmt_bind_param($itemStmt, 'iisiddss', $orderId, $prodId, $prodName, $qty, $price, $costPrice, $size, $color);
+        if (!mysqli_stmt_execute($itemStmt)) {
+            throw new RuntimeException('Gagal menyimpan item pesanan.');
+        }
 
-mysqli_stmt_bind_param(
-    $stock_stmt,
-    "iii",
-    $item["quantity"],
-    $item["product_id"],
-    $item["quantity"]
-);
+        mysqli_stmt_bind_param($stockStmt, 'iii', $qty, $prodId, $qty);
+        if (!mysqli_stmt_execute($stockStmt) || mysqli_stmt_affected_rows($stockStmt) !== 1) {
+            throw new RuntimeException('Stok tidak mencukupi untuk ' . $prodName . '.');
+        }
+    }
 
-mysqli_stmt_execute($stock_stmt);
+    mysqli_stmt_close($itemStmt);
+    mysqli_stmt_close($stockStmt);
 
-if (mysqli_stmt_affected_rows($stock_stmt) !== 1) {
-    throw new Exception("Insufficient stock for " . $item["product_name"]);
-}
+    // 5. Save simulated payment status
+    $isPrepaid = in_array($paymentMethod, ['Bank Transfer', 'E-Wallet'], true);
+    $paymentStatus = $isPrepaid ? 'Paid' : 'Pending';
+    $paymentDate = $isPrepaid ? date('Y-m-d H:i:s') : null;
 
-mysqli_stmt_close($stock_stmt);
+    $payStmt = mysqli_prepare(
+        $conn,
+        'INSERT INTO payments (order_id, payment_method, payment_status, payment_date) VALUES (?, ?, ?, ?)'
+    );
+    mysqli_stmt_bind_param($payStmt, 'isss', $orderId, $paymentMethod, $paymentStatus, $paymentDate);
+    if (!mysqli_stmt_execute($payStmt)) {
+        throw new RuntimeException('Gagal menyimpan data pembayaran.');
+    }
+    mysqli_stmt_close($payStmt);
 
-    mysqli_stmt_close($stmt);
-
-    // Save payment method
-    $sql = "INSERT INTO payments
-            (order_id, payment_method, payment_status)
-            VALUES (?, ?, 'Pending')";
-
-    $stmt = mysqli_prepare($conn, $sql);
-    mysqli_stmt_bind_param($stmt, "is", $order_id, $payment_method);
-    mysqli_stmt_execute($stmt);
-    mysqli_stmt_close($stmt);
-
-    // Empty the cart after successful order
-    $sql = "DELETE FROM cart_items WHERE cart_id = ?";
-    $stmt = mysqli_prepare($conn, $sql);
-    mysqli_stmt_bind_param($stmt, "i", $cart_id);
-    mysqli_stmt_execute($stmt);
-    mysqli_stmt_close($stmt);
+    // 6. Clear cart after successful order
+    $clrStmt = mysqli_prepare($conn, 'DELETE FROM cart_items WHERE cart_id = ?');
+    mysqli_stmt_bind_param($clrStmt, 'i', $cartId);
+    mysqli_stmt_execute($clrStmt);
+    mysqli_stmt_close($clrStmt);
 
     mysqli_commit($conn);
 
-    header("Location: order_success.php?order=" . urlencode($order_number));
+    set_flash('success', 'Pesanan ' . $orderNumber . ' berhasil dibuat!');
+    header('Location: order_success.php?order=' . urlencode($orderNumber));
     exit();
-
 } catch (Throwable $e) {
     mysqli_rollback($conn);
-    die("Unable to place your order. Please try again.");
+    set_flash('error', 'Pesanan gagal diproses: ' . $e->getMessage());
+    header('Location: checkout.php');
+    exit();
 }
-?>

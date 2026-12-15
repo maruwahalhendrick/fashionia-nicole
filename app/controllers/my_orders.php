@@ -4,14 +4,14 @@ declare(strict_types=1);
 require_login('login.php');
 $userId = (int) $_SESSION['user_id'];
 
-$sql = 'SELECT o.order_id, o.order_number, o.total_amount, o.order_status, o.created_at,
+$sql = 'SELECT o.order_id, o.order_number, o.voucher_code, o.discount_amount, o.total_amount, o.order_status, o.created_at,
                p.payment_method, p.payment_status,
                oi.order_item_id, oi.product_name, oi.quantity, oi.price, oi.selected_size, oi.selected_color
         FROM orders o
         LEFT JOIN payments p ON o.order_id = p.order_id
         LEFT JOIN order_items oi ON o.order_id = oi.order_id
         WHERE o.user_id = ?
-        ORDER BY o.created_at DESC';
+        ORDER BY o.created_at DESC, o.order_id DESC';
 $stmt = mysqli_prepare($conn, $sql);
 mysqli_stmt_bind_param($stmt, 'i', $userId);
 mysqli_stmt_execute($stmt);
@@ -24,6 +24,8 @@ while ($res && ($row = mysqli_fetch_assoc($res))) {
         $orders[$id] = [
             'order_id' => $id,
             'order_number' => $row['order_number'],
+            'voucher_code' => $row['voucher_code'],
+            'discount_amount' => (float) ($row['discount_amount'] ?? 0),
             'total_amount' => (float) $row['total_amount'],
             'order_status' => $row['order_status'],
             'payment_method' => $row['payment_method'] ?? 'COD',
@@ -46,5 +48,6 @@ mysqli_stmt_close($stmt);
 
 return [
     'orders' => array_values($orders),
+    'cart_count' => get_cart_count($conn, $userId),
     'flashes' => get_flashes(),
 ];

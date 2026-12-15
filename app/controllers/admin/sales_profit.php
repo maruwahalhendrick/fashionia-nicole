@@ -6,12 +6,25 @@ require_admin('../login.php');
 $startDate = trim((string) ($_GET['start_date'] ?? ''));
 $endDate = trim((string) ($_GET['end_date'] ?? ''));
 
-$sql = "SELECT o.order_id, o.order_number, o.total_amount, o.order_status, o.created_at,
+$isValidDate = static fn(string $d): bool => (bool) preg_match('/^\d{4}-\d{2}-\d{2}$/', $d);
+if ($startDate !== '' && !$isValidDate($startDate)) {
+    $startDate = '';
+}
+if ($endDate !== '' && !$isValidDate($endDate)) {
+    $endDate = '';
+}
+
+$sql = "SELECT o.order_id, o.order_number, o.voucher_code, o.discount_amount, o.total_amount, o.order_status, o.created_at,
                u.full_name AS customer_name,
-               COALESCE(p.payment_status, 'Pending') AS payment_status
+               COALESCE(p.payment_status, 'Pending') AS payment_status,
+               COALESCE(SUM(
+                   (CASE WHEN oi.cost_price > 0 THEN oi.cost_price ELSE COALESCE(pr.cost_price, 0) END) * oi.quantity
+               ), 0) AS cogs
         FROM orders o
         JOIN users u ON o.user_id = u.user_id
         LEFT JOIN payments p ON o.order_id = p.order_id
+        LEFT JOIN order_items oi ON o.order_id = oi.order_id
+        LEFT JOIN products pr ON oi.product_id = pr.product_id
         WHERE o.order_status != 'Cancelled'";
 $types = '';
 $params = [];
@@ -26,7 +39,7 @@ if ($endDate !== '') {
     $types .= 's';
     $params[] = $endDate;
 }
-$sql .= ' ORDER BY o.created_at DESC';
+$sql .= ' GROUP BY o.order_id ORDER BY o.created_at DESC, o.order_id DESC';
 
 $rows = [];
 $totalRevenue = 0.0;
@@ -40,9 +53,8 @@ mysqli_stmt_execute($stmt);
 $res = mysqli_stmt_get_result($stmt);
 while ($res && ($row = mysqli_fetch_assoc($res))) {
     $revenue = (float) $row['total_amount'];
-    // Estimasi HPP 65% sebagai default sampai kolom cost_price ditambahkan di migrasi Backend P0
-    $cogs = round($revenue * 0.65, 2);
-    $profit = $revenue - $cogs;
+    $cogs = round((float) ($row['cogs'] ?? 0), 2);
+    $profit = round($revenue - $cogs, 2);
 
     $row['revenue'] = $revenue;
     $row['cogs'] = $cogs;
@@ -54,15 +66,15 @@ while ($res && ($row = mysqli_fetch_assoc($res))) {
 }
 mysqli_stmt_close($stmt);
 
-$totalProfit = $totalRevenue - $totalCogs;
+$totalProfit = round($totalRevenue - $totalCogs, 2);
 $marginPct = $totalRevenue > 0 ? round(($totalProfit / $totalRevenue) * 100, 1) : 0.0;
 
 return [
     'rows' => $rows,
     'summary' => [
         'total_orders' => count($rows),
-        'total_revenue' => $totalRevenue,
-        'total_cogs' => $totalCogs,
+        'total_revenue' => round($totalRevenue, 2),
+        'total_cogs' => round($totalCogs, 2),
         'total_profit' => $totalProfit,
         'margin_percent' => $marginPct,
     ],

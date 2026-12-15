@@ -1,6 +1,10 @@
 <?php
 declare(strict_types=1);
 
+define('APP_ROOT', dirname(__DIR__));
+
+require_once APP_ROOT . '/config/app.php';
+
 if (session_status() === PHP_SESSION_NONE) {
     session_set_cookie_params([
         'httponly' => true,
@@ -9,10 +13,10 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-define('APP_ROOT', dirname(__DIR__));
-
 require_once APP_ROOT . '/config/database.php';
 require_once __DIR__ . '/format.php';
 require_once __DIR__ . '/csrf.php';
 require_once __DIR__ . '/flash.php';
 require_once __DIR__ . '/auth.php';
+require_once __DIR__ . '/cart_helper.php';
+require_once __DIR__ . '/voucher.php';

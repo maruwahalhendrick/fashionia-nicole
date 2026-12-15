@@ -3,14 +3,13 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1
--- Generation Time: Dec 15, 2026 at 07:24 AM
+-- Updated for Fashionia v2 (cost_price, voucher support, synced payments, demo promo/vouchers)
 -- Server version: 10.4.32-MariaDB
 -- PHP Version: 8.2.12
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 START TRANSACTION;
 SET time_zone = "+00:00";
-
 
 /*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
 /*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
@@ -133,6 +132,8 @@ CREATE TABLE `orders` (
   `user_id` int(11) NOT NULL,
   `address_id` int(11) NOT NULL,
   `order_number` varchar(50) NOT NULL,
+  `voucher_code` varchar(50) DEFAULT NULL,
+  `discount_amount` decimal(12,2) NOT NULL DEFAULT 0.00,
   `total_amount` decimal(12,2) NOT NULL,
   `order_status` varchar(30) DEFAULT 'Pending',
   `created_at` timestamp NOT NULL DEFAULT current_timestamp()
@@ -142,13 +143,13 @@ CREATE TABLE `orders` (
 -- Dumping data for table `orders`
 --
 
-INSERT INTO `orders` (`order_id`, `user_id`, `address_id`, `order_number`, `total_amount`, `order_status`, `created_at`) VALUES
-(1, 2, 1, 'FASH20261205180028434', 250000.00, 'Delivered', '2026-12-05 17:00:28'),
-(2, 2, 2, 'FASH20261205213626763', 180000.00, 'Delivered', '2026-12-05 20:36:26'),
-(3, 2, 3, 'FASH20261207163608744', 2450000.00, 'Pending', '2026-12-07 15:36:08'),
-(4, 3, 4, 'FASH20261207235816834', 230000.00, 'Delivered', '2026-12-07 22:58:16'),
-(5, 3, 5, 'FASH20261208013447874', 350000.00, 'Shipped', '2026-12-08 00:34:47'),
-(6, 3, 6, 'FASH20261208074715819', 2300000.00, 'Shipped', '2026-12-08 06:47:15');
+INSERT INTO `orders` (`order_id`, `user_id`, `address_id`, `order_number`, `voucher_code`, `discount_amount`, `total_amount`, `order_status`, `created_at`) VALUES
+(1, 2, 1, 'FASH20261205180028434', NULL, 0.00, 250000.00, 'Delivered', '2026-12-05 17:00:28'),
+(2, 2, 2, 'FASH20261205213626763', NULL, 0.00, 180000.00, 'Delivered', '2026-12-05 20:36:26'),
+(3, 2, 3, 'FASH20261207163608744', NULL, 0.00, 2450000.00, 'Pending', '2026-12-07 15:36:08'),
+(4, 3, 4, 'FASH20261207235816834', NULL, 0.00, 230000.00, 'Delivered', '2026-12-07 22:58:16'),
+(5, 3, 5, 'FASH20261208013447874', NULL, 0.00, 350000.00, 'Shipped', '2026-12-08 00:34:47'),
+(6, 3, 6, 'FASH20261208074715819', NULL, 0.00, 2300000.00, 'Shipped', '2026-12-08 06:47:15');
 
 -- --------------------------------------------------------
 
@@ -163,6 +164,7 @@ CREATE TABLE `order_items` (
   `product_name` varchar(150) NOT NULL,
   `quantity` int(11) NOT NULL,
   `price` decimal(12,2) NOT NULL,
+  `cost_price` decimal(12,2) NOT NULL DEFAULT 0.00,
   `selected_size` varchar(20) DEFAULT NULL,
   `selected_color` varchar(50) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
@@ -171,13 +173,13 @@ CREATE TABLE `order_items` (
 -- Dumping data for table `order_items`
 --
 
-INSERT INTO `order_items` (`order_item_id`, `order_id`, `product_id`, `product_name`, `quantity`, `price`, `selected_size`, `selected_color`) VALUES
-(1, 1, 1, 'Elegant Women Outfit', 1, 250000.00, NULL, NULL),
-(2, 2, 14, 'Mens Accessories Set', 1, 180000.00, NULL, NULL),
-(3, 3, 13, 'Black Luxury Handbag', 7, 350000.00, NULL, NULL),
-(4, 4, 10, 'Black High-Top Sneakers', 1, 230000.00, NULL, NULL),
-(5, 5, 13, 'Black Luxury Handbag', 1, 350000.00, NULL, NULL),
-(6, 6, 10, 'Black High-Top Sneakers', 10, 230000.00, NULL, NULL);
+INSERT INTO `order_items` (`order_item_id`, `order_id`, `product_id`, `product_name`, `quantity`, `price`, `cost_price`, `selected_size`, `selected_color`) VALUES
+(1, 1, 1, 'Elegant Women Outfit', 1, 250000.00, 155000.00, NULL, NULL),
+(2, 2, 14, 'Mens Accessories Set', 1, 180000.00, 110000.00, NULL, NULL),
+(3, 3, 13, 'Black Luxury Handbag', 7, 350000.00, 215000.00, NULL, NULL),
+(4, 4, 10, 'Black High-Top Sneakers', 1, 230000.00, 145000.00, NULL, NULL),
+(5, 5, 13, 'Black Luxury Handbag', 1, 350000.00, 215000.00, NULL, NULL),
+(6, 6, 10, 'Black High-Top Sneakers', 10, 230000.00, 145000.00, NULL, NULL);
 
 -- --------------------------------------------------------
 
@@ -198,12 +200,12 @@ CREATE TABLE `payments` (
 --
 
 INSERT INTO `payments` (`payment_id`, `order_id`, `payment_method`, `payment_status`, `payment_date`) VALUES
-(1, 1, 'COD', 'Pending', NULL),
-(2, 2, 'COD', 'Pending', NULL),
+(1, 1, 'COD', 'Paid', '2026-12-05 17:00:28'),
+(2, 2, 'COD', 'Paid', '2026-12-05 20:36:26'),
 (3, 3, 'COD', 'Pending', NULL),
-(4, 4, 'COD', 'Pending', NULL),
+(4, 4, 'COD', 'Paid', '2026-12-07 22:58:16'),
 (5, 5, 'COD', 'Pending', NULL),
-(6, 6, 'E-Wallet', 'Pending', NULL);
+(6, 6, 'E-Wallet', 'Paid', '2026-12-08 06:47:15');
 
 -- --------------------------------------------------------
 
@@ -217,6 +219,7 @@ CREATE TABLE `products` (
   `product_name` varchar(150) NOT NULL,
   `description` text DEFAULT NULL,
   `price` decimal(12,2) NOT NULL,
+  `cost_price` decimal(12,2) NOT NULL DEFAULT 0.00,
   `stock` int(11) DEFAULT 0,
   `image` varchar(255) DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp()
@@ -226,22 +229,22 @@ CREATE TABLE `products` (
 -- Dumping data for table `products`
 --
 
-INSERT INTO `products` (`product_id`, `category_id`, `product_name`, `description`, `price`, `stock`, `image`, `created_at`) VALUES
-(1, 1, 'Elegant Women Outfit', 'Stylish cardigan and trousers.', 250000.00, 15, 'women1.jpeg', '2026-12-05 08:35:13'),
-(2, 1, 'Women Casual Outfit', 'Perfect for everyday wear.', 180000.00, 15, 'women2.jpeg', '2026-12-05 08:35:13'),
-(3, 1, 'Chic Women Style', 'Look elegant and confident.', 220000.00, 15, 'women3.jpeg', '2026-12-05 08:35:13'),
-(4, 1, 'Classic Women Jacket', 'A beautiful casual look.', 200000.00, 15, 'women4.jpeg', '2026-12-05 08:35:13'),
-(5, 2, 'Men Classic Outfit', 'Smart and comfortable style.', 200000.00, 15, 'men1.jpeg', '2026-12-05 08:35:13'),
-(6, 2, 'Men Casual Shirt', 'Relaxed everyday fashion.', 150000.00, 15, 'men2.jpeg', '2026-12-05 08:35:13'),
-(7, 2, 'Men Long Coat', 'Modern and sophisticated.', 350000.00, 15, 'men3.jpeg', '2026-12-05 08:35:13'),
-(8, 3, 'Black Sport Sneakers', 'Comfortable everyday shoes.', 250000.00, 0, 'shoes1.jpeg', '2026-12-05 08:35:13'),
-(9, 3, 'Elegant Cream Heels', 'Perfect for special occasions.', 280000.00, 15, 'shoes2.jpeg', '2026-12-05 08:35:13'),
-(10, 3, 'Black High-Top Sneakers', 'Classic casual footwear.', 230000.00, 5, 'shoes3.jpeg', '2026-12-05 08:35:13'),
-(11, 4, 'Elegant Handbag', 'A stylish everyday accessory.', 300000.00, 15, 'bags1.jpeg', '2026-12-05 08:35:13'),
-(12, 4, 'Classic Fashion Bag', 'Complete your outfit.', 280000.00, 15, 'bags2.jpeg', '2026-12-05 08:35:13'),
-(13, 4, 'Black Luxury Handbag', 'Simple and elegant design.', 350000.00, 15, 'bags3.jpeg', '2026-12-05 08:35:13'),
-(14, 5, 'Mens Accessories Set', 'Stylish everyday essentials.', 180000.00, 15, 'accessories1.jpeg', '2026-12-05 08:35:13'),
-(15, 5, 'Womens Accessories Set', 'Beautiful jewellery and accessories.', 200000.00, 15, 'accessories2.jpeg', '2026-12-05 08:35:13');
+INSERT INTO `products` (`product_id`, `category_id`, `product_name`, `description`, `price`, `cost_price`, `stock`, `image`, `created_at`) VALUES
+(1, 1, 'Elegant Women Outfit', 'Stylish cardigan and trousers.', 250000.00, 155000.00, 15, 'women1.jpeg', '2026-12-05 08:35:13'),
+(2, 1, 'Women Casual Outfit', 'Perfect for everyday wear.', 180000.00, 110000.00, 15, 'women2.jpeg', '2026-12-05 08:35:13'),
+(3, 1, 'Chic Women Style', 'Look elegant and confident.', 220000.00, 135000.00, 15, 'women3.jpeg', '2026-12-05 08:35:13'),
+(4, 1, 'Classic Women Jacket', 'A beautiful casual look.', 200000.00, 125000.00, 15, 'women4.jpeg', '2026-12-05 08:35:13'),
+(5, 2, 'Men Classic Outfit', 'Smart and comfortable style.', 200000.00, 125000.00, 15, 'men1.jpeg', '2026-12-05 08:35:13'),
+(6, 2, 'Men Casual Shirt', 'Relaxed everyday fashion.', 150000.00, 92000.00, 15, 'men2.jpeg', '2026-12-05 08:35:13'),
+(7, 2, 'Men Long Coat', 'Modern and sophisticated.', 350000.00, 215000.00, 15, 'men3.jpeg', '2026-12-05 08:35:13'),
+(8, 3, 'Black Sport Sneakers', 'Comfortable everyday shoes.', 250000.00, 155000.00, 0, 'shoes1.jpeg', '2026-12-05 08:35:13'),
+(9, 3, 'Elegant Cream Heels', 'Perfect for special occasions.', 280000.00, 175000.00, 15, 'shoes2.jpeg', '2026-12-05 08:35:13'),
+(10, 3, 'Black High-Top Sneakers', 'Classic casual footwear.', 230000.00, 145000.00, 5, 'shoes3.jpeg', '2026-12-05 08:35:13'),
+(11, 4, 'Elegant Handbag', 'A stylish everyday accessory.', 300000.00, 185000.00, 15, 'bags1.jpeg', '2026-12-05 08:35:13'),
+(12, 4, 'Classic Fashion Bag', 'Complete your outfit.', 280000.00, 172000.00, 15, 'bags2.jpeg', '2026-12-05 08:35:13'),
+(13, 4, 'Black Luxury Handbag', 'Simple and elegant design.', 350000.00, 215000.00, 15, 'bags3.jpeg', '2026-12-05 08:35:13'),
+(14, 5, 'Mens Accessories Set', 'Stylish everyday essentials.', 180000.00, 110000.00, 15, 'accessories1.jpeg', '2026-12-05 08:35:13'),
+(15, 5, 'Womens Accessories Set', 'Beautiful jewellery and accessories.', 200000.00, 125000.00, 15, 'accessories2.jpeg', '2026-12-05 08:35:13');
 
 -- --------------------------------------------------------
 
@@ -272,6 +275,14 @@ CREATE TABLE `promotions` (
   `status` enum('active','inactive') DEFAULT 'active',
   `created_at` timestamp NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Dumping data for table `promotions`
+--
+
+INSERT INTO `promotions` (`promotion_id`, `promotion_name`, `description`, `discount_type`, `discount_value`, `start_date`, `end_date`, `status`, `created_at`) VALUES
+(1, 'New Season Fashion Sale', 'Diskon koleksi terbaru hingga 15% untuk semua kategori.', 'percentage', 15.00, '2026-12-01', '2027-12-31', 'active', '2026-12-15 17:00:00'),
+(2, 'Payday Style Deal', 'Potongan langsung Rp 30.000 untuk belanja koleksi pilihan.', 'fixed', 30000.00, '2026-12-01', '2027-12-31', 'active', '2026-12-15 17:00:00');
 
 -- --------------------------------------------------------
 
@@ -319,97 +330,66 @@ CREATE TABLE `vouchers` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
+-- Dumping data for table `vouchers`
+--
+
+INSERT INTO `vouchers` (`voucher_id`, `voucher_code`, `description`, `discount_type`, `discount_value`, `minimum_purchase`, `start_date`, `end_date`, `usage_limit`, `status`, `created_at`) VALUES
+(1, 'WELCOME10', 'Diskon 10% untuk pelanggan baru (min. belanja Rp 150.000).', 'percentage', 10.00, 150000.00, '2026-12-01', '2027-12-31', 100, 'active', '2026-12-15 17:00:00'),
+(2, 'HEMAT25K', 'Potongan langsung Rp 25.000 (min. belanja Rp 200.000).', 'fixed', 25000.00, 200000.00, '2026-12-01', '2027-12-31', 50, 'active', '2026-12-15 17:00:00');
+
+--
 -- Indexes for dumped tables
 --
 
---
--- Indexes for table `addresses`
---
 ALTER TABLE `addresses`
   ADD PRIMARY KEY (`address_id`),
   ADD KEY `user_id` (`user_id`);
 
---
--- Indexes for table `banners`
---
 ALTER TABLE `banners`
   ADD PRIMARY KEY (`banner_id`);
 
---
--- Indexes for table `carts`
---
 ALTER TABLE `carts`
   ADD PRIMARY KEY (`cart_id`),
   ADD KEY `user_id` (`user_id`);
 
---
--- Indexes for table `cart_items`
---
 ALTER TABLE `cart_items`
   ADD PRIMARY KEY (`cart_item_id`),
   ADD KEY `cart_id` (`cart_id`),
   ADD KEY `product_id` (`product_id`);
 
---
--- Indexes for table `categories`
---
 ALTER TABLE `categories`
   ADD PRIMARY KEY (`category_id`);
 
---
--- Indexes for table `orders`
---
 ALTER TABLE `orders`
   ADD PRIMARY KEY (`order_id`),
   ADD UNIQUE KEY `order_number` (`order_number`),
   ADD KEY `user_id` (`user_id`),
   ADD KEY `address_id` (`address_id`);
 
---
--- Indexes for table `order_items`
---
 ALTER TABLE `order_items`
   ADD PRIMARY KEY (`order_item_id`),
   ADD KEY `order_id` (`order_id`),
   ADD KEY `product_id` (`product_id`);
 
---
--- Indexes for table `payments`
---
 ALTER TABLE `payments`
   ADD PRIMARY KEY (`payment_id`),
   ADD KEY `order_id` (`order_id`);
 
---
--- Indexes for table `products`
---
 ALTER TABLE `products`
   ADD PRIMARY KEY (`product_id`),
   ADD KEY `category_id` (`category_id`);
 
---
--- Indexes for table `product_images`
---
 ALTER TABLE `product_images`
   ADD PRIMARY KEY (`image_id`),
   ADD KEY `product_id` (`product_id`);
 
---
--- Indexes for table `promotions`
---
 ALTER TABLE `promotions`
   ADD PRIMARY KEY (`promotion_id`);
 
---
--- Indexes for table `users`
---
 ALTER TABLE `users`
   ADD PRIMARY KEY (`user_id`),
   ADD UNIQUE KEY `email` (`email`);
 
---
--- Indexes for table `vouchers`
---
 ALTER TABLE `vouchers`
   ADD PRIMARY KEY (`voucher_id`),
   ADD UNIQUE KEY `voucher_code` (`voucher_code`);
@@ -418,136 +398,73 @@ ALTER TABLE `vouchers`
 -- AUTO_INCREMENT for dumped tables
 --
 
---
--- AUTO_INCREMENT for table `addresses`
---
 ALTER TABLE `addresses`
   MODIFY `address_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=7;
 
---
--- AUTO_INCREMENT for table `banners`
---
 ALTER TABLE `banners`
   MODIFY `banner_id` int(11) NOT NULL AUTO_INCREMENT;
 
---
--- AUTO_INCREMENT for table `carts`
---
 ALTER TABLE `carts`
   MODIFY `cart_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
 
---
--- AUTO_INCREMENT for table `cart_items`
---
 ALTER TABLE `cart_items`
   MODIFY `cart_item_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=10;
 
---
--- AUTO_INCREMENT for table `categories`
---
 ALTER TABLE `categories`
   MODIFY `category_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
 
---
--- AUTO_INCREMENT for table `orders`
---
 ALTER TABLE `orders`
   MODIFY `order_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=7;
 
---
--- AUTO_INCREMENT for table `order_items`
---
 ALTER TABLE `order_items`
   MODIFY `order_item_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=7;
 
---
--- AUTO_INCREMENT for table `payments`
---
 ALTER TABLE `payments`
   MODIFY `payment_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=7;
 
---
--- AUTO_INCREMENT for table `products`
---
 ALTER TABLE `products`
   MODIFY `product_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=16;
 
---
--- AUTO_INCREMENT for table `product_images`
---
 ALTER TABLE `product_images`
   MODIFY `image_id` int(11) NOT NULL AUTO_INCREMENT;
 
---
--- AUTO_INCREMENT for table `promotions`
---
 ALTER TABLE `promotions`
-  MODIFY `promotion_id` int(11) NOT NULL AUTO_INCREMENT;
+  MODIFY `promotion_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
 
---
--- AUTO_INCREMENT for table `users`
---
 ALTER TABLE `users`
   MODIFY `user_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
 
---
--- AUTO_INCREMENT for table `vouchers`
---
 ALTER TABLE `vouchers`
-  MODIFY `voucher_id` int(11) NOT NULL AUTO_INCREMENT;
+  MODIFY `voucher_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
 
 --
 -- Constraints for dumped tables
 --
 
---
--- Constraints for table `addresses`
---
 ALTER TABLE `addresses`
   ADD CONSTRAINT `addresses_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`);
 
---
--- Constraints for table `carts`
---
 ALTER TABLE `carts`
   ADD CONSTRAINT `carts_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`);
 
---
--- Constraints for table `cart_items`
---
 ALTER TABLE `cart_items`
   ADD CONSTRAINT `cart_items_ibfk_1` FOREIGN KEY (`cart_id`) REFERENCES `carts` (`cart_id`),
   ADD CONSTRAINT `cart_items_ibfk_2` FOREIGN KEY (`product_id`) REFERENCES `products` (`product_id`);
 
---
--- Constraints for table `orders`
---
 ALTER TABLE `orders`
   ADD CONSTRAINT `orders_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`),
   ADD CONSTRAINT `orders_ibfk_2` FOREIGN KEY (`address_id`) REFERENCES `addresses` (`address_id`);
 
---
--- Constraints for table `order_items`
---
 ALTER TABLE `order_items`
   ADD CONSTRAINT `order_items_ibfk_1` FOREIGN KEY (`order_id`) REFERENCES `orders` (`order_id`),
   ADD CONSTRAINT `order_items_ibfk_2` FOREIGN KEY (`product_id`) REFERENCES `products` (`product_id`);
 
---
--- Constraints for table `payments`
---
 ALTER TABLE `payments`
   ADD CONSTRAINT `payments_ibfk_1` FOREIGN KEY (`order_id`) REFERENCES `orders` (`order_id`);
 
---
--- Constraints for table `products`
---
 ALTER TABLE `products`
   ADD CONSTRAINT `products_ibfk_1` FOREIGN KEY (`category_id`) REFERENCES `categories` (`category_id`);
 
---
--- Constraints for table `product_images`
---
 ALTER TABLE `product_images`
   ADD CONSTRAINT `product_images_ibfk_1` FOREIGN KEY (`product_id`) REFERENCES `products` (`product_id`) ON DELETE CASCADE;
 COMMIT;

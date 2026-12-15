@@ -5,6 +5,7 @@ require_admin('../login.php');
 
 $categoryId = isset($_GET['category']) ? (int) $_GET['category'] : 0;
 $search = trim((string) ($_GET['search'] ?? ''));
+$today = date('Y-m-d');
 
 $categories = [];
 $catRes = mysqli_query($conn, 'SELECT category_id, category_name FROM categories ORDER BY category_id ASC');
@@ -12,7 +13,10 @@ while ($catRes && ($row = mysqli_fetch_assoc($catRes))) {
     $categories[] = $row;
 }
 
-$sql = 'SELECT p.*, c.category_name FROM products p LEFT JOIN categories c ON p.category_id = c.category_id WHERE 1=1';
+$sql = 'SELECT p.*, c.category_name
+        FROM products p
+        LEFT JOIN categories c ON p.category_id = c.category_id
+        WHERE 1=1';
 $types = '';
 $params = [];
 if ($categoryId > 0) {
@@ -41,9 +45,23 @@ while ($res && ($row = mysqli_fetch_assoc($res))) {
 }
 mysqli_stmt_close($stmt);
 
+$promotions = [];
+$pStmt = mysqli_prepare(
+    $conn,
+    "SELECT * FROM promotions WHERE status = 'active' AND start_date <= ? AND end_date >= ? ORDER BY promotion_id DESC LIMIT 5"
+);
+mysqli_stmt_bind_param($pStmt, 'ss', $today, $today);
+mysqli_stmt_execute($pStmt);
+$pRes = mysqli_stmt_get_result($pStmt);
+while ($pRes && ($row = mysqli_fetch_assoc($pRes))) {
+    $promotions[] = $row;
+}
+mysqli_stmt_close($pStmt);
+
 return [
     'categories' => $categories,
     'products' => $products,
+    'promotions' => $promotions,
     'filters' => [
         'category' => $categoryId,
         'search' => $search,

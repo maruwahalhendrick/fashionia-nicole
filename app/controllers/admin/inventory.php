@@ -4,9 +4,15 @@ declare(strict_types=1);
 require_admin('../login.php');
 
 $filter = (string) ($_GET['filter'] ?? 'all');
+if (!in_array($filter, ['all', 'low', 'out'], true)) {
+    $filter = 'all';
+}
 $search = trim((string) ($_GET['search'] ?? ''));
 
-$sql = 'SELECT p.*, c.category_name FROM products p LEFT JOIN categories c ON p.category_id = c.category_id WHERE 1=1';
+$sql = 'SELECT p.*, c.category_name
+        FROM products p
+        LEFT JOIN categories c ON p.category_id = c.category_id
+        WHERE 1=1';
 $types = '';
 $params = [];
 

@@ -1,38 +1,39 @@
 <?php
-session_start();
+declare(strict_types=1);
 
-include("../config/database.php");
+require_once dirname(__DIR__) . '/includes/bootstrap.php';
 
-// Check admin access
-if (!isset($_SESSION["user_id"]) || $_SESSION["role"] !== "admin") {
-    header("Location: ../login.php");
+require_admin('../login.php');
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Location: inventory.php');
     exit();
 }
 
-// Check form submission
-if ($_SERVER["REQUEST_METHOD"] === "POST") {
+verify_csrf_or_redirect('inventory.php');
 
-    $product_id = (int) $_POST["product_id"];
-    $stock = (int) $_POST["stock"];
+$productId = (int) ($_POST['product_id'] ?? 0);
+$rawStock = $_POST['stock'] ?? '';
 
-    if ($product_id <= 0 || $stock < 0) {
-        die("Invalid product or stock quantity.");
-    }
-
-    $stmt = mysqli_prepare($conn, 
-        "UPDATE products SET stock = ? WHERE product_id = ?"
-    );
-
-    mysqli_stmt_bind_param($stmt, "ii", $stock, $product_id);
-    mysqli_stmt_execute($stmt);
-
-    mysqli_stmt_close($stmt);
-
-    header("Location: inventory.php?updated=1");
+if ($productId <= 0 || !is_numeric($rawStock) || (int) $rawStock < 0 || (string) (int) $rawStock !== trim((string) $rawStock)) {
+    set_flash('error', 'Jumlah stok harus berupa angka bulat tidak negatif (>= 0).');
+    header('Location: inventory.php');
     exit();
+}
 
+$stock = (int) $rawStock;
+
+$stmt = mysqli_prepare($conn, 'UPDATE products SET stock = ? WHERE product_id = ?');
+mysqli_stmt_bind_param($stmt, 'ii', $stock, $productId);
+mysqli_stmt_execute($stmt);
+$affected = mysqli_stmt_affected_rows($stmt);
+mysqli_stmt_close($stmt);
+
+if ($affected >= 0) {
+    set_flash('success', 'Stok produk berhasil diperbarui menjadi ' . $stock . '.');
 } else {
-    header("Location: inventory.php");
-    exit();
+    set_flash('error', 'Gagal memperbarui stok produk.');
 }
-?>
+
+header('Location: inventory.php?updated=1');
+exit();
