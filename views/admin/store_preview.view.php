@@ -11,14 +11,15 @@ $search = (string) ($data['filters']['search'] ?? '');
   <link rel="stylesheet" href="../assets/css/store.css">
 </head>
 <body>
-<div style="background:#1f1b24;color:#fff;padding:10px 5%;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-  <span><strong>Mode Pratinjau Admin</strong> — Anda sedang melihat katalog storefront sebagai pengelola toko.</span>
-  <a class="btn" href="dashboard.php">&larr; Kembali ke Admin Dashboard</a>
+<div class="preview-toolbar">
+  <span><strong>Mode Pratinjau Admin</strong><small>Uji katalog seperti yang dilihat customer.</small></span>
+  <div><div class="preview-switch" role="group" aria-label="Ukuran pratinjau"><button type="button" class="active" data-preview-width="desktop">Desktop</button><button type="button" data-preview-width="mobile">Mobile</button></div><a class="btn" href="dashboard.php">Kembali ke Admin</a></div>
 </div>
 
+<div class="preview-canvas" data-preview-canvas>
 <header class="store-header">
   <div class="store-nav">
-    <a class="store-brand" href="store_preview.php">Fashionia (Preview)</a>
+    <a class="store-brand" href="store_preview.php"><img src="../img/logo-fashionia.svg" alt="Fashionia"></a>
     <form class="store-search" action="store_preview.php" method="GET">
       <input type="text" name="search" value="<?= e($search) ?>" placeholder="Uji pencarian produk...">
       <button type="submit">Cari</button>
@@ -51,5 +52,7 @@ $search = (string) ($data['filters']['search'] ?? '');
     <?php endforeach; ?>
   </div>
 </main>
+</div>
+<script src="../assets/js/app.js"></script>
 </body>
 </html>

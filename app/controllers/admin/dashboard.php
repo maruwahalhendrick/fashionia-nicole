@@ -14,7 +14,7 @@ $salesRow = mysqli_fetch_assoc(mysqli_query(
 $cogsRow = mysqli_fetch_assoc(mysqli_query(
     $conn,
     "SELECT COALESCE(SUM(
-                (CASE WHEN oi.cost_price > 0 THEN oi.cost_price ELSE COALESCE(p.cost_price, 0) END) * oi.quantity
+                (CASE WHEN oi.unit_cost > 0 THEN oi.unit_cost ELSE COALESCE(p.cost_price, 0) END) * oi.quantity
             ), 0) AS total_cogs
      FROM order_items oi
      JOIN orders o ON oi.order_id = o.order_id

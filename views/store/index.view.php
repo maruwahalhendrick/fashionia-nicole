@@ -5,12 +5,17 @@ $activeCategory = (int) ($data['filters']['category'] ?? 0);
 $search = (string) ($data['filters']['search'] ?? '');
 ?>
 
-<section class="card" style="margin-bottom:20px;">
-  <h1 style="color:var(--brand-primary);margin-bottom:6px;">Welcome to Fashionia!</h1>
-  <p style="color:var(--text-muted);">Temukan koleksi fashion terbaru untuk gaya harian Anda.</p>
+<section class="card store-hero">
+  <div>
+    <p class="eyebrow">GAYA PILIHAN, SETIAP HARI</p>
+    <h1>Temukan gaya yang terasa seperti kamu.</h1>
+    <p>Koleksi fashion pilihan untuk menemani aktivitas dan momen spesialmu.</p>
+    <a class="btn" href="#koleksi">Jelajahi koleksi <span aria-hidden="true">→</span></a>
+  </div>
+  <div class="store-hero-mark"><img src="img/logo-fashionia.svg" alt=""></div>
 </section>
 
-<section style="margin-bottom:20px;display:flex;flex-wrap:wrap;gap:10px;">
+<section class="category-list" aria-label="Kategori produk">
   <a class="btn <?= $activeCategory === 0 ? '' : 'btn-secondary' ?>" href="index.php<?= $search !== '' ? '?search=' . urlencode($search) : '' ?>">Semua Produk</a>
   <?php foreach (($data['categories'] ?? []) as $cat): ?>
     <?php $cid = (int) $cat['category_id']; ?>
@@ -22,7 +27,7 @@ $search = (string) ($data['filters']['search'] ?? '');
 </section>
 
 <?php if ($search !== ''): ?>
-  <p style="margin-bottom:12px;">Menampilkan hasil pencarian untuk <strong>"<?= e($search) ?>"</strong> — <a href="index.php">Reset</a></p>
+  <p class="search-summary">Menampilkan hasil pencarian untuk <strong>"<?= e($search) ?>"</strong> — <a href="index.php">Reset</a></p>
 <?php endif; ?>
 
 <?php if (empty($data['products'])): ?>
@@ -31,6 +36,7 @@ $search = (string) ($data['filters']['search'] ?? '');
     <a class="btn" href="index.php">Lihat Semua Produk</a>
   </div>
 <?php else: ?>
+  <div class="section-heading" id="koleksi"><div><p class="eyebrow">PILIHAN UNTUKMU</p><h2>Koleksi Fashionia</h2></div><span><?= count($data['products']) ?> produk</span></div>
   <div class="product-grid">
     <?php foreach ($data['products'] as $product): ?>
       <article class="card product-card">

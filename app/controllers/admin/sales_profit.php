@@ -18,7 +18,7 @@ $sql = "SELECT o.order_id, o.order_number, o.voucher_code, o.discount_amount, o.
                u.full_name AS customer_name,
                COALESCE(p.payment_status, 'Pending') AS payment_status,
                COALESCE(SUM(
-                   (CASE WHEN oi.cost_price > 0 THEN oi.cost_price ELSE COALESCE(pr.cost_price, 0) END) * oi.quantity
+                   (CASE WHEN oi.unit_cost > 0 THEN oi.unit_cost ELSE COALESCE(pr.cost_price, 0) END) * oi.quantity
                ), 0) AS cogs
         FROM orders o
         JOIN users u ON o.user_id = u.user_id

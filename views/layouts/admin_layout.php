@@ -32,20 +32,24 @@ $navItems = [
 </head>
 <body>
 <div class="admin-shell">
+  <button class="admin-drawer-scrim" type="button" data-admin-close aria-label="Tutup menu"></button>
   <aside class="admin-sidebar">
-    <h2>Fashionia</h2>
+    <a class="admin-brand" href="dashboard.php"><img src="../img/logo-fashionia.svg" alt="Fashionia"><span>ADMIN</span></a>
+    <button class="admin-drawer-close" type="button" data-admin-close aria-label="Tutup menu">&times;</button>
+    <p class="admin-nav-label">WORKSPACE</p>
     <?php foreach ($navItems as $key => $item): ?>
       <a href="<?= e($item['href']) ?>" class="<?= $activeMenu === $key ? 'active' : '' ?>">
         <?= e($item['label']) ?>
       </a>
     <?php endforeach; ?>
     <hr>
-    <a href="store_preview.php" class="<?= $activeMenu === 'store_preview' ? 'active' : '' ?>">View Store</a>
+    <a href="store_preview.php" class="<?= $activeMenu === 'store_preview' ? 'active' : '' ?>"><span aria-hidden="true">↗</span> View Store</a>
     <a href="../logout.php">Logout</a>
   </aside>
 
   <div class="admin-main">
     <header class="admin-topbar">
+      <button class="admin-menu-toggle" type="button" data-admin-open aria-label="Buka menu">☰</button>
       <h1><?= e($pageTitle) ?></h1>
       <?php if ($searchAction !== ''): ?>
         <form method="GET" action="<?= e($searchAction) ?>" style="display:flex;gap:8px;max-width:340px;width:100%;">

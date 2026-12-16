@@ -7,6 +7,11 @@ $endDate = (string) ($data['filters']['end_date'] ?? '');
 ob_start();
 ?>
 <div class="card">
+  <div class="period-presets" aria-label="Rentang cepat">
+    <button type="button" class="btn btn-secondary" data-period="7">7 hari</button>
+    <button type="button" class="btn btn-secondary" data-period="30">30 hari</button>
+    <button type="button" class="btn btn-secondary" data-period="all">Semua waktu</button>
+  </div>
   <form method="GET" action="sales_profit.php" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;">
     <div>
       <label>Dari Tanggal</label>
@@ -18,7 +23,7 @@ ob_start();
     </div>
     <button type="submit" class="btn">Terapkan Filter</button>
     <a class="btn btn-secondary" href="sales_profit.php">Reset</a>
-    <button type="button" class="btn btn-secondary" onclick="window.print()">Cetak Laporan</button>
+    <button type="button" class="btn btn-secondary" data-print> Cetak Laporan</button>
   </form>
 </div>
 

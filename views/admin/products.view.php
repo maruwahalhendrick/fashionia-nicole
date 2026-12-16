@@ -43,7 +43,8 @@ ob_start();
       </div>
       <div>
         <label>Gambar Produk</label>
-        <input type="file" name="image" accept="image/jpeg,image/png,image/webp">
+        <input type="file" name="image" accept="image/jpeg,image/png,image/webp" data-image-input>
+        <img class="image-preview" data-image-preview src="<?= !empty($editing['image']) ? '../img/' . e($editing['image']) : '' ?>" alt="Pratinjau gambar produk" <?= empty($editing['image']) ? 'hidden' : '' ?>>
       </div>
     </div>
     <div style="margin-top:12px;">
@@ -79,7 +80,7 @@ ob_start();
             <td><?= e($prod['category_name'] ?? '-') ?></td>
             <td><?= format_rupiah($prod['price']) ?></td>
             <td><?= (int) $prod['stock'] ?></td>
-            <td style="display:flex;gap:6px;">
+          <td class="action-cell">
               <a class="btn btn-secondary" href="products.php?edit=<?= (int) $prod['product_id'] ?>">Edit</a>
               <form method="POST" action="products.php">
                 <?= csrf_field() ?>

@@ -3,6 +3,11 @@ $pageTitle = 'Marketing';
 $activeMenu = 'marketing';
 ob_start();
 ?>
+<nav class="marketing-tabs" aria-label="Modul marketing">
+  <a href="#promosi" class="active" data-marketing-tab="promosi">Promosi</a>
+  <a href="#voucher" data-marketing-tab="voucher">Voucher</a>
+</nav>
+<section id="promosi" data-marketing-panel>
 <div class="card">
   <h3 style="margin-bottom:12px;">Buat Promosi Baru</h3>
   <form method="POST" action="marketing.php">
@@ -43,7 +48,9 @@ ob_start();
     </table>
   </div>
 </div>
+</section>
 
+<section id="voucher" data-marketing-panel hidden>
 <div class="card" id="vouchers">
   <h3 style="margin-bottom:12px;">Buat Voucher Baru</h3>
   <form method="POST" action="marketing.php">
@@ -87,6 +94,7 @@ ob_start();
     </table>
   </div>
 </div>
+</section>
 <?php
 $content = ob_get_clean();
 require APP_ROOT . '/views/layouts/admin_layout.php';
