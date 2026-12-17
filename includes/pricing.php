@@ -1,0 +1,147 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Product pricing helpers: size prices, colors, and active promotions.
+ */
+
+function get_active_promotions($conn): array
+{
+    $today = date('Y-m-d');
+    $promotions = [];
+    $stmt = mysqli_prepare(
+        $conn,
+        "SELECT promotion_id, product_id, promotion_name, description, discount_type, discount_value, start_date, end_date
+         FROM promotions
+         WHERE status = 'active' AND start_date <= ? AND end_date >= ?
+         ORDER BY promotion_id DESC"
+    );
+    if (!$stmt) {
+        return [];
+    }
+    mysqli_stmt_bind_param($stmt, 'ss', $today, $today);
+    mysqli_stmt_execute($stmt);
+    $res = mysqli_stmt_get_result($stmt);
+    while ($res && ($row = mysqli_fetch_assoc($res))) {
+        $promotions[] = $row;
+    }
+    mysqli_stmt_close($stmt);
+    return $promotions;
+}
+
+function promotion_discounted_price(float $price, array $promotion): float
+{
+    $value = (float) ($promotion['discount_value'] ?? 0);
+    if (($promotion['discount_type'] ?? '') === 'percentage') {
+        $final = $price * (1 - min(100.0, max(0.0, $value)) / 100);
+    } else {
+        $final = $price - max(0.0, $value);
+    }
+    return round(max(0.0, $final), 2);
+}
+
+/**
+ * Return the best active promotion for a product and the discounted price.
+ *
+ * @return array{original: float, final: float, saved: float, promotion: array|null}
+ */
+function best_product_promotion(array $promotions, int $productId, float $price): array
+{
+    $best = [
+        'original' => $price,
+        'final' => $price,
+        'saved' => 0.0,
+        'promotion' => null,
+    ];
+    if ($price <= 0) {
+        return $best;
+    }
+    foreach ($promotions as $promotion) {
+        $target = $promotion['product_id'] ?? null;
+        if ($target !== null && $target !== '' && (int) $target !== $productId) {
+            continue;
+        }
+        $final = promotion_discounted_price($price, $promotion);
+        if ($final < $best['final']) {
+            $best['final'] = $final;
+            $best['saved'] = round($price - $final, 2);
+            $best['promotion'] = $promotion;
+        }
+    }
+    return $best;
+}
+
+/**
+ * Add sale_price / has_discount / promotion_name fields to product rows.
+ */
+function decorate_products_with_pricing(array $products, array $promotions): array
+{
+    foreach ($products as $index => $product) {
+        $price = (float) ($product['price'] ?? 0);
+        $deal = best_product_promotion($promotions, (int) ($product['product_id'] ?? 0), $price);
+        $products[$index]['sale_price'] = $deal['final'];
+        $products[$index]['has_discount'] = $deal['promotion'] !== null && $deal['final'] < $price;
+        $products[$index]['promotion_name'] = $deal['promotion']['promotion_name'] ?? '';
+    }
+    return $products;
+}
+
+/**
+ * @return array<string, float> size => price
+ */
+function get_product_size_prices($conn, int $productId): array
+{
+    $prices = [];
+    $stmt = mysqli_prepare($conn, 'SELECT size, price FROM product_variants WHERE product_id = ? ORDER BY variant_id ASC');
+    if (!$stmt) {
+        return [];
+    }
+    mysqli_stmt_bind_param($stmt, 'i', $productId);
+    mysqli_stmt_execute($stmt);
+    $res = mysqli_stmt_get_result($stmt);
+    while ($res && ($row = mysqli_fetch_assoc($res))) {
+        $prices[(string) $row['size']] = (float) $row['price'];
+    }
+    mysqli_stmt_close($stmt);
+    return $prices;
+}
+
+/**
+ * @return string[]
+ */
+function get_product_colors($conn, int $productId): array
+{
+    $colors = [];
+    $stmt = mysqli_prepare($conn, 'SELECT color_name FROM product_colors WHERE product_id = ? ORDER BY color_id ASC');
+    if (!$stmt) {
+        return [];
+    }
+    mysqli_stmt_bind_param($stmt, 'i', $productId);
+    mysqli_stmt_execute($stmt);
+    $res = mysqli_stmt_get_result($stmt);
+    while ($res && ($row = mysqli_fetch_assoc($res))) {
+        $colors[] = (string) $row['color_name'];
+    }
+    mysqli_stmt_close($stmt);
+    return $colors;
+}
+
+/**
+ * Price map for product details, including promotion per size.
+ *
+ * @return array<string, array{original: float, final: float, saved: float, promotion_name: string}>
+ */
+function get_product_size_deals(array $sizePrices, array $promotions, int $productId): array
+{
+    $deals = [];
+    foreach ($sizePrices as $size => $price) {
+        $deal = best_product_promotion($promotions, $productId, $price);
+        $deals[$size] = [
+            'original' => $deal['original'],
+            'final' => $deal['final'],
+            'saved' => $deal['saved'],
+            'promotion_name' => $deal['promotion']['promotion_name'] ?? '',
+        ];
+    }
+    return $deals;
+}

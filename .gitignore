@@ -1,0 +1,14 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# Local runtime / logs / temp
+*.log
+*.sqlite
+*.sqlite3
+sessions/
+.env
+.env.local

@@ -1,0 +1,116 @@
+# Fashionia — Fashion E-Commerce Application
+
+Fashionia is a web-based fashion store built with **native PHP 8 + MySQLi (MariaDB / XAMPP)**. It provides a complete customer storefront and an admin panel in a three-layer structure: page entry → controller → view.
+
+## Features
+
+### Customer storefront
+- Public catalog: guests can browse the home page and product detail pages without login
+- Home page with hero banner, search bar, category sections, and product grid
+- Product detail page with **S–XL size prices**, color choices, and quantity selector
+- Discounts from active promotions shown on the homepage with the crossed original price and the sale price
+- Mock payment details: virtual account/bank account for Bank Transfer and a simulated QRIS QR code for E-Wallet
+- Shopping cart with quantity update and item removal (login required)
+- Partial cart checkout: select only the items to order
+- Checkout with delivery address, payment method selection (COD, Bank Transfer, E-Wallet — simulated for local demo), and voucher codes (login required)
+- Order success page, order history, and order tracking with a visual progress stepper
+- Register, login, logout, and password reset flow; a new account is sent to the customer login page after registration
+- Bilingual interface in Indonesian (default) and English, with an ID/EN toggle on storefront and admin pages
+
+### Admin panel
+- Separate admin login page at `/admin/login.php`; admin and customer logins are not shared
+- Full interface in Indonesian and English (same ID/EN toggle)
+- **Overview:** sales, profit, orders, low-stock, and customer metrics; recent orders; restock list
+- **Products:** add, edit, delete, image upload (JPEG/PNG/WebP, max 2 MB), S–XL size prices, and color options
+- **Orders:** search and filter, item details, delivery address, payment and order status updates, automatic restock when an order is cancelled
+- **Delivery:** shipping status updates (Processing, Shipped, Delivered)
+- **Inventory:** stock summary, low/out-of-stock filters, quick stock update with negative stock blocked
+- **Sales & Profit:** date-range filter, revenue, cost of goods (HPP), profit, margin, per-order table, and print view (paid, non-cancelled orders only)
+- **Marketing:** create, toggle, and delete promotions (all products or a specific product) and vouchers
+- **Customers:** customer list with total orders and spending
+- **View Store:** storefront preview while logged in as admin
+
+### Security
+- CSRF token on every form submission
+- Prepared statements for database queries
+- Password hashing with `password_hash()` and `password_verify()`
+- Session regeneration after login; `HttpOnly` and `SameSite=Lax` session cookies
+- Role checks for customer and admin pages
+- Output escaping with `e()` to prevent XSS
+- On-screen PHP errors disabled by default (`APP_DEBUG=1` enables them for development)
+- Product upload validation by real file type and size
+
+## Technology Stack
+
+- PHP 8.2+ (native, `mysqli`)
+- MariaDB 10.4+ / MySQL (included in XAMPP)
+- HTML5, CSS3 (modular), Vanilla JavaScript
+- Git
+
+## Project Structure
+
+```
+fashionia/
+├── index.php, login.php, ...      # Page entry points (load a controller)
+├── admin/                         # Admin entry points and action handlers
+├── app/controllers/               # Page logic (storefront, auth, admin)
+├── views/                         # Page templates and layouts
+├── assets/css/, assets/js/        # Design tokens, store CSS, admin CSS, UI scripts
+├── config/                        # Database connection and app settings
+├── includes/                      # Bootstrap, auth, CSRF, flash, formatting, cart, voucher, pricing, payment helpers
+├── database/                      # SQL dump (v3), migration scripts
+├── docs/                          # User guide PDF
+├── img/                           # Product images and logo
+├── tools/                         # Automated verification scripts
+└── README.md
+```
+
+### Languages and login pages
+
+- UI text is translated in `includes/translations.php`; helpers live in `includes/i18n.php` (`t()`, `language_switcher()`).
+- Default language is Indonesian (`id`). Use the ID/EN toggle or add `?lang=en` / `?lang=id`; the choice is saved in the session.
+- Customer login: `login.php`. Admin login: `admin/login.php`. Each page rejects the other role with a generic message.
+
+### Architecture
+
+- **Entry points** (`*.php`, `admin/*.php`) only load the matching controller.
+- **Controllers** (`app/controllers/`) contain page logic and database access.
+- **Views** (`views/`, `assets/`, `img/`) contain presentation only; views do not run SQL queries.
+
+## Getting Started on XAMPP
+
+1. Put this project folder inside `C:\xampp\htdocs\fashionia` (or clone it there).
+2. Start **Apache** and **MySQL** from the XAMPP Control Panel. (XAMPP's "MySQL" module runs MariaDB.)
+3. Open `http://localhost/phpmyadmin`.
+4. Prepare the database:
+   - **Fresh database:** create a database named `db_sales_retail` (collation `utf8mb4_general_ci`), open the **Import** tab, and import `database/db_sales_retail.sql`.
+   - **Existing database with data to keep:** back up first (Export), then import `database/migration_v2.sql` and `database/migration_v3.sql` into `db_sales_retail`. Do not import the full dump over existing data.
+5. Check `config/database.php`. Default XAMPP settings are `localhost`, user `root`, empty password, database `db_sales_retail`. Environment variables `DB_HOST`, `DB_USER`, `DB_PASS`, and `DB_NAME` can override them.
+6. Open `http://localhost/fashionia/`.
+
+### Demo vouchers (seeded in the database)
+- `WELCOME10` — 10% off, minimum purchase Rp 150.000
+- `HEMAT25K` — Rp 25.000 off, minimum purchase Rp 200.000
+
+Valid from 1 December 2026 to 31 December 2027.
+
+## Automated Verification
+
+The project includes an end-to-end verification script that starts a local PHP server against a test database built from `database/db_sales_retail.sql` and checks customer and admin flows.
+
+```bash
+python3 tools/verify.py
+```
+
+Expected result: **53 checks, 0 failed**, with zero PHP errors in the server log.
+
+The script runs on Linux/CLI and uses `tools/shim.php` (an SQLite compatibility layer) when PHP's `mysqli` extension is not available. On XAMPP/MariaDB, do a short manual smoke test: browse the catalog as a guest, register/login, toggle ID/EN, search a product, pick a size and color, add two different products to the cart, checkout with `WELCOME10`, confirm both stocks decrease, login at `admin/login.php`, and open all admin pages without errors.
+
+## Documentation
+
+- `docs/Fashionia_Project_Update_and_User_Guide_EN.pdf` — plain-language project update and user guide
+- `README.md` — setup, features, and verification guide
+
+## License / Usage
+
+Academic project — Fashionia E-Commerce.
