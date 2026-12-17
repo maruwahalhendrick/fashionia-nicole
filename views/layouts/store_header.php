@@ -24,9 +24,10 @@ $flashes = $data['flashes'] ?? get_flashes();
         <a class="store-admin-back" href="admin/dashboard.php"><?= e(t('nav.back_admin')) ?></a>
       </div>
     <?php else: ?>
-      <form class="store-search" action="index.php" method="GET">
-        <input type="text" name="search" value="<?= e($searchValue) ?>" placeholder="<?= e(t('search.placeholder')) ?>">
+      <form class="store-search" action="index.php" method="GET" autocomplete="off">
+        <input id="store-search-input" type="text" name="search" value="<?= e($searchValue) ?>" placeholder="<?= e(t('search.placeholder')) ?>" aria-label="<?= e(t('search.placeholder')) ?>" aria-autocomplete="list" aria-controls="search-suggestions">
         <button type="submit"><?= e(t('search.button')) ?></button>
+        <div id="search-suggestions" class="search-suggestions" role="listbox" hidden></div>
       </form>
       <nav class="store-links">
         <?php if ($user): ?>

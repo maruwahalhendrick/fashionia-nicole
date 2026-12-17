@@ -149,3 +149,101 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('[data-preview-width]').forEach((item) => item.classList.toggle('active', item === button));
   }));
 });
+
+/* Live Search Autocomplete */
+document.addEventListener('DOMContentLoaded', () => {
+  const input = document.getElementById('store-search-input');
+  const box = document.getElementById('search-suggestions');
+  if (!input || !box) return;
+
+  let timer = null;
+  let controller = null;
+
+  const hideBox = () => {
+    box.hidden = true;
+    box.innerHTML = '';
+  };
+
+  const renderItems = (items, query) => {
+    box.innerHTML = '';
+    if (!items.length) {
+      const empty = document.createElement('div');
+      empty.className = 'search-suggestion-empty';
+      empty.textContent = 'Tidak ada produk untuk "' + query + '"';
+      box.appendChild(empty);
+      box.hidden = false;
+      return;
+    }
+
+    items.forEach((item) => {
+      const link = document.createElement('a');
+      link.className = 'search-suggestion-item';
+      link.href = 'product_details.php?id=' + encodeURIComponent(item.product_id);
+
+      if (item.image) {
+        const img = document.createElement('img');
+        img.className = 'search-suggestion-thumb';
+        img.src = 'img/' + item.image;
+        img.alt = item.product_name;
+        link.appendChild(img);
+      }
+
+      const meta = document.createElement('div');
+      meta.className = 'search-suggestion-meta';
+
+      const name = document.createElement('div');
+      name.className = 'search-suggestion-name';
+      name.textContent = item.product_name;
+      meta.appendChild(name);
+
+      const sub = document.createElement('div');
+      sub.className = 'search-suggestion-sub';
+      sub.textContent = item.category_name || '';
+      meta.appendChild(sub);
+
+      link.appendChild(meta);
+
+      const price = document.createElement('div');
+      price.className = 'search-suggestion-price';
+      price.textContent = item.price_formatted;
+      link.appendChild(price);
+
+      box.appendChild(link);
+    });
+
+    box.hidden = false;
+  };
+
+  input.addEventListener('input', () => {
+    const q = input.value.trim();
+    clearTimeout(timer);
+    if (q.length < 1) {
+      hideBox();
+      return;
+    }
+    timer = setTimeout(async () => {
+      if (controller) controller.abort();
+      controller = new AbortController();
+      try {
+        const res = await fetch('search_suggest.php?q=' + encodeURIComponent(q), {
+          signal: controller.signal,
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        renderItems(Array.isArray(data.items) ? data.items : [], q);
+      } catch (err) {
+        if (err.name !== 'AbortError') hideBox();
+      }
+    }, 180);
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!box.contains(e.target) && e.target !== input) {
+      hideBox();
+    }
+  });
+
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') hideBox();
+  });
+});
