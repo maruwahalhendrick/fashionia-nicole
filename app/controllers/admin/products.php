@@ -74,6 +74,23 @@ $markProductFormSaved = static function (string $formKey): void {
 $formatMinPriceText = static function (float $costPrice): string {
     return 'Rp ' . number_format(ceil($costPrice * 1.05), 0, ',', '.');
 };
+$parseMoneyInput = static function (mixed $raw): ?float {
+    if (is_int($raw) || is_float($raw)) {
+        return (float) $raw;
+    }
+    $value = trim((string) ($raw ?? ''));
+    if ($value === '') {
+        return null;
+    }
+    $value = preg_replace('/^Rp\s*/i', '', $value) ?? $value;
+    $value = str_replace(' ', '', $value);
+    if (preg_match('/^-?\d{1,3}(\.\d{3})+$/', $value)) {
+        $value = str_replace('.', '', $value);
+    } elseif (preg_match('/^-?\d+,\d{1,2}$/', $value)) {
+        $value = str_replace(',', '.', $value);
+    }
+    return is_numeric($value) ? (float) $value : null;
+};
 
 $meetsMinimumMargin = static function (float $price, float $costPrice): bool {
     if ($costPrice <= 0.0) {
@@ -84,7 +101,7 @@ $meetsMinimumMargin = static function (float $price, float $costPrice): bool {
 };
 
 $sizeLabels = ['S', 'M', 'L', 'XL'];
-$parseSizePrices = static function (array $post, float $fallbackPrice, array $fallbackLabels = []) use ($sizeLabels): array {
+$parseSizePrices = static function (array $post, float $fallbackPrice, array $fallbackLabels = []) use ($sizeLabels, $parseMoneyInput): array {
     $prices = [];
     $posted = $post['variant_price'] ?? [];
     $labels = [];
@@ -101,7 +118,8 @@ $parseSizePrices = static function (array $post, float $fallbackPrice, array $fa
     }
     foreach (array_unique($labels) as $size) {
         $raw = is_array($posted) ? ($posted[$size] ?? '') : '';
-        $value = is_numeric($raw) && (float) $raw > 0 ? (float) $raw : $fallbackPrice;
+        $postedPrice = $parseMoneyInput($raw);
+        $value = $postedPrice !== null && $postedPrice > 0 ? $postedPrice : $fallbackPrice;
         $prices[$size] = round($value, 2);
     }
     return $prices;
@@ -275,10 +293,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $categoryId = (int) ($_POST['category_id'] ?? 0);
         $name = trim((string) ($_POST['product_name'] ?? ''));
         $desc = trim((string) ($_POST['description'] ?? ''));
-        $basePriceRaw = trim((string) ($_POST['price'] ?? ''));
-        $basePrice = is_numeric($basePriceRaw) ? (float) $basePriceRaw : -1.0;
-        $costPriceRaw = trim((string) ($_POST['cost_price'] ?? '0'));
-        $costPrice = is_numeric($costPriceRaw) ? (float) $costPriceRaw : -1.0;
+        $basePrice = $parseMoneyInput($_POST['price'] ?? null);
+        $basePrice = $basePrice ?? -1.0;
+        $costPrice = $parseMoneyInput($_POST['cost_price'] ?? '0');
+        $costPrice = $costPrice ?? -1.0;
         $sizePrices = $parseSizePrices($_POST, max(0.0, $basePrice));
         $sizeStocks = $parseSizeStocks($_POST, array_keys($sizePrices), []);
         $colors = $parseColors((string) ($_POST['colors'] ?? ''));
@@ -389,10 +407,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $categoryId = (int) ($_POST['category_id'] ?? 0);
         $name = trim((string) ($_POST['product_name'] ?? ''));
         $desc = trim((string) ($_POST['description'] ?? ''));
-        $basePriceRaw = trim((string) ($_POST['price'] ?? ''));
-        $basePrice = is_numeric($basePriceRaw) ? (float) $basePriceRaw : -1.0;
-        $costPriceRaw = trim((string) ($_POST['cost_price'] ?? '0'));
-        $costPrice = is_numeric($costPriceRaw) ? (float) $costPriceRaw : -1.0;
+        $basePrice = $parseMoneyInput($_POST['price'] ?? null);
+        $basePrice = $basePrice ?? -1.0;
+        $costPrice = $parseMoneyInput($_POST['cost_price'] ?? '0');
+        $costPrice = $costPrice ?? -1.0;
         $existingVariants = $productId > 0 ? get_product_variants($conn, $productId) : [];
         $existingSizeLabels = array_keys($existingVariants);
         $existingSizeStocks = array_map(static fn (array $v): int => (int) $v['stock'], $existingVariants);

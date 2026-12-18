@@ -3,6 +3,7 @@
 All notable system updates for the Fashionia thesis project are documented in this file.
 
 ## [v15] 2026-12-18
+- Added automatic thousand-separator formatting (for example `21.000`) to admin product price, cost price, and variant price inputs, with server-side parsing for formatted values.
 - Reworked the admin product add/edit form into sectioned cards with inline field validation, minimum-margin price hints, and draft-preserving form state.
 - Unified per-color image management into one media grid with color chips, inline upload, and delete actions.
 - Added a filter toolbar to the product list and highlighted the row being edited.

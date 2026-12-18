@@ -12,8 +12,8 @@ $isId = function_exists('current_lang') && current_lang() === 'id';
 
 $oldName = $formOld !== null ? (string) ($formOld['product_name'] ?? '') : (string) ($editing['product_name'] ?? '');
 $oldCategoryId = $formOld !== null ? (int) ($formOld['category_id'] ?? 0) : (int) ($editing['category_id'] ?? 0);
-$oldPrice = $formOld !== null ? (string) ($formOld['price'] ?? '') : (string) ($editing['price'] ?? '');
-$oldCostPrice = $formOld !== null ? (string) ($formOld['cost_price'] ?? '0') : (string) ($editing['cost_price'] ?? '0');
+$oldPrice = format_number_input($formOld !== null ? (string) ($formOld['price'] ?? '') : (string) ($editing['price'] ?? ''));
+$oldCostPrice = format_number_input($formOld !== null ? (string) ($formOld['cost_price'] ?? '0') : (string) ($editing['cost_price'] ?? '0'));
 $oldDesc = $formOld !== null ? (string) ($formOld['description'] ?? '') : (string) ($editing['description'] ?? '');
 $oldColors = $formOld !== null ? (string) ($formOld['colors'] ?? '') : (string) ($data['editing_colors'] ?? '');
 
@@ -36,6 +36,7 @@ foreach ($variantLabels as $idx => $size) {
     } else {
         $vPrice = is_array($variantRow) ? (string) ($variantRow['price'] ?? '') : (string) ($variantRow ?? ($editing['price'] ?? ''));
     }
+    $vPrice = format_number_input($vPrice);
     if (array_key_exists($size, $oldVariantStocks)) {
         $vStockRaw = (string) $oldVariantStocks[$size];
         $vStockNum = is_numeric($vStockRaw) ? max(0, (int) $vStockRaw) : 0;
@@ -151,14 +152,16 @@ ob_start();
       <div class="form-grid-3">
         <div>
           <label for="field-price"><?= e(t('admin.products.price')) ?></label>
-          <input id="field-price" type="number" name="price" min="0" step="100" value="<?= e($oldPrice) ?>"
+          <input id="field-price" type="text" inputmode="numeric" autocomplete="off" name="price" value="<?= e($oldPrice) ?>"
+                 data-money-input
                  class="<?= isset($formErrors['price']) ? 'input-invalid' : '' ?>"
                  aria-invalid="<?= isset($formErrors['price']) ? 'true' : 'false' ?>" required>
           <small class="field-feedback <?= isset($formErrors['price']) ? 'is-error' : '' ?>" data-feedback="price"><?= e((string) ($formErrors['price'] ?? t('admin.products.price_hint'))) ?></small>
         </div>
         <div>
           <label for="field-cost-price"><?= e(t('admin.products.cost')) ?></label>
-          <input id="field-cost-price" type="number" name="cost_price" min="0" step="100" value="<?= e($oldCostPrice) ?>"
+          <input id="field-cost-price" type="text" inputmode="numeric" autocomplete="off" name="cost_price" value="<?= e($oldCostPrice) ?>"
+                 data-money-input
                  class="<?= isset($formErrors['cost_price']) ? 'input-invalid' : '' ?>"
                  aria-invalid="<?= isset($formErrors['cost_price']) ? 'true' : 'false' ?>">
           <small class="field-feedback <?= isset($formErrors['cost_price']) ? 'is-error' : '' ?>" data-feedback="cost_price"><?= e((string) ($formErrors['cost_price'] ?? t('admin.products.margin_hint'))) ?></small>
@@ -190,9 +193,10 @@ ob_start();
           ?>
           <div class="variant-card">
             <label><?= e(t('admin.products.size_price', [':size' => $size])) ?></label>
-            <input type="number" name="variant_price[<?= e($size) ?>]" min="0" step="100"
+            <input type="text" inputmode="numeric" autocomplete="off" name="variant_price[<?= e($size) ?>]"
                    value="<?= e($vData['price']) ?>"
                    placeholder="<?= e($oldPrice) ?>"
+                   data-money-input
                    data-variant-price
                    data-variant-size="<?= e($size) ?>"
                    data-is-smallest="<?= $idx === 0 ? '1' : '0' ?>"
@@ -569,6 +573,34 @@ ob_start();
     var num = Math.round(Number(value) || 0);
     return 'Rp ' + num.toLocaleString('id-ID');
   };
+  var parseMoney = function (raw) {
+    var digits = String(raw || '').replace(/[^\d]/g, '');
+    if (digits === '') return NaN;
+    return Number(digits);
+  };
+  var formatMoney = function (raw) {
+    var digits = String(raw || '').replace(/[^\d]/g, '');
+    if (digits === '') return '';
+    return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  };
+  var formatMoneyInput = function (input) {
+    if (!input) return;
+    var value = String(input.value || '');
+    var formatted = formatMoney(value);
+    if (formatted === value) return;
+    var caret = input.selectionStart;
+    var digitsBefore = caret === null ? null : value.slice(0, caret).replace(/[^\d]/g, '').length;
+    input.value = formatted;
+    if (digitsBefore !== null && document.activeElement === input) {
+      var pos = 0;
+      var count = 0;
+      while (pos < formatted.length && count < digitsBefore) {
+        if (/\d/.test(formatted.charAt(pos))) count++;
+        pos++;
+      }
+      input.setSelectionRange(pos, pos);
+    }
+  };
 
   var getFeedbackEl = function (key) {
     return form.querySelector('[data-feedback="' + key + '"]');
@@ -624,7 +656,7 @@ ob_start();
     }
 
     var costValRaw = costInput ? String(costInput.value || '').trim() : '0';
-    var costVal = costValRaw === '' ? 0 : Number(costValRaw);
+    var costVal = costValRaw === '' ? 0 : parseMoney(costValRaw);
     if (isNaN(costVal) || costVal < 0) {
       setFeedback(costInput, 'cost_price', isId ? 'HPP tidak boleh negatif.' : 'Cost price cannot be negative.', 'error');
       markInvalid(costInput);
@@ -641,7 +673,7 @@ ob_start();
     }
 
     var basePriceRaw = priceInput ? String(priceInput.value || '').trim() : '';
-    var basePrice = basePriceRaw === '' ? NaN : Number(basePriceRaw);
+    var basePrice = basePriceRaw === '' ? NaN : parseMoney(basePriceRaw);
     if (basePriceRaw === '' && showAllRequired) {
       setFeedback(priceInput, 'price', isId ? 'Harga jual wajib diisi.' : 'Selling price is required.', 'error');
       markInvalid(priceInput);
@@ -675,7 +707,7 @@ ob_start();
     variantPriceInputs.forEach(function (inp) {
       var size = inp.dataset.variantSize || '';
       var raw = String(inp.value || '').trim();
-      var effective = raw === '' ? basePrice : Number(raw);
+      var effective = raw === '' ? basePrice : parseMoney(raw);
       if (raw !== '' && (isNaN(effective) || effective <= 0)) {
         setFeedback(inp, 'variant_price:' + size, isId ? 'Harga harus lebih dari 0.' : 'Price must be > 0.', 'error');
         markInvalid(inp);
@@ -729,6 +761,7 @@ ob_start();
       inp.dataset.touched = '1';
     }
     inp.addEventListener('input', function () {
+      formatMoneyInput(inp);
       inp.dataset.touched = String(inp.value || '').trim() === '' ? '' : '1';
       validateForm(false);
       saveDraft();
@@ -737,7 +770,8 @@ ob_start();
 
   if (priceInput) {
     priceInput.addEventListener('input', function () {
-      var val = String(priceInput.value || '').trim();
+      formatMoneyInput(priceInput);
+      var val = formatMoney(priceInput.value);
       variantPriceInputs.forEach(function (inp) {
         var isSmallest = inp.dataset.isSmallest === '1';
         var emptyOrAuto = inp.dataset.touched !== '1' || String(inp.value || '').trim() === '';
@@ -750,11 +784,14 @@ ob_start();
       saveDraft();
     });
   }
+  if (costInput) {
+    costInput.addEventListener('input', function () { formatMoneyInput(costInput); });
+  }
 
   if (applyAllBtn) {
     applyAllBtn.addEventListener('click', function () {
-      var val = priceInput ? String(priceInput.value || '').trim() : '';
-      if (!val || Number(val) <= 0) {
+      var val = priceInput ? formatMoney(priceInput.value) : '';
+      if (!val || parseMoney(val) <= 0) {
         setFeedback(priceInput, 'price', isId ? 'Isi harga jual dasar terlebih dahulu.' : 'Enter a valid base selling price first.', 'error');
         if (priceInput) priceInput.focus();
         return;
@@ -865,7 +902,11 @@ ob_start();
   [nameInput, categoryInput, costInput, descInput].forEach(function (inp) {
     if (!inp) return;
     inp.addEventListener('input', function () { validateForm(false); saveDraft(); });
-    inp.addEventListener('change', function () { validateForm(false); saveDraft(); });
+    inp.addEventListener('change', function () {
+      if (inp.hasAttribute('data-money-input')) formatMoneyInput(inp);
+      validateForm(false);
+      saveDraft();
+    });
   });
 
   if (colorsInput) {

@@ -9,6 +9,24 @@ function format_rupiah(float|int|string|null $amount): string {
     return 'Rp ' . number_format((float) ($amount ?? 0), 0, ',', '.');
 }
 
+function format_number_input(float|int|string|null $value): string {
+    $raw = trim((string) ($value ?? ''));
+    if ($raw === '') {
+        return '';
+    }
+    if (preg_match('/^-?\d+$/', $raw)) {
+        return number_format((int) $raw, 0, ',', '.');
+    }
+    if (preg_match('/^-?\d{1,3}(\.\d{3})+$/', $raw)) {
+        return $raw;
+    }
+    if (is_numeric($raw)) {
+        return number_format((float) $raw, 0, ',', '.');
+    }
+    $digits = preg_replace('/\D+/', '', $raw);
+    return $digits === null || $digits === '' ? '' : number_format((int) $digits, 0, ',', '.');
+}
+
 function asset_url(string $path, bool $fromAdmin = false): string {
     $prefix = $fromAdmin ? '../' : '';
     return $prefix . ltrim($path, '/');
