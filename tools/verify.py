@@ -19,7 +19,7 @@ CREATE TABLE payments (payment_id INTEGER PRIMARY KEY AUTOINCREMENT, order_id IN
 CREATE TABLE products (product_id INTEGER PRIMARY KEY AUTOINCREMENT, category_id INT, product_name TEXT, description TEXT, price REAL, cost_price REAL DEFAULT 0, stock INT DEFAULT 0, image TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE product_images (image_id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INT, image_name TEXT);
 CREATE TABLE promotions (promotion_id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INT, promotion_name TEXT, description TEXT, discount_type TEXT, discount_value REAL, start_date TEXT, end_date TEXT, status TEXT DEFAULT 'active', created_at TEXT DEFAULT CURRENT_TIMESTAMP);
-CREATE TABLE product_variants (variant_id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INT, size TEXT, price REAL, UNIQUE(product_id,size));
+CREATE TABLE product_variants (variant_id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INT, size TEXT, price REAL, stock INT NOT NULL DEFAULT 0, UNIQUE(product_id,size));
 CREATE TABLE product_colors (color_id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INT, color_name TEXT, UNIQUE(product_id,color_name));
 CREATE TABLE users (user_id INTEGER PRIMARY KEY AUTOINCREMENT, full_name TEXT, email TEXT UNIQUE, password TEXT, phone TEXT, role TEXT DEFAULT 'customer', created_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE vouchers (voucher_id INTEGER PRIMARY KEY AUTOINCREMENT, voucher_code TEXT UNIQUE, description TEXT, discount_type TEXT, discount_value REAL, minimum_purchase REAL DEFAULT 0, start_date TEXT, end_date TEXT, usage_limit INT, status TEXT DEFAULT 'active', created_at TEXT DEFAULT CURRENT_TIMESTAMP);
@@ -98,6 +98,15 @@ try:
     check("shoes detail uses EU sizes 38-42", 'value="38"' in h and 'value="42"' in h and 'value="XL"' not in h)
     _, _, h = req(guest, "/product_details.php?id=1")
     check("product detail has S-XL prices and color variants", 'name="selected_size"' in h and 'value="XL"' in h and 'data-original="280000"' in h and 'name="selected_color"' in h and 'value="Black"' in h)
+    check("product detail exposes per-size stock and qty max", 'data-stock="6"' in h and 'data-stock="3"' in h and 'max="6"' in h and 'is-out-of-stock' not in h)
+    c = sqlite3.connect(DB)
+    for sz, st in (("S", 0), ("M", 3), ("L", 4), ("XL", 5)):
+        c.execute("update product_variants set stock=? where product_id=17 and size=?", (st, sz))
+    c.commit(); c.close()
+    _, _, h17 = req(guest, "/product_details.php?id=17")
+    check("PDP disables out-of-stock size and selects first in-stock size",
+          re.search(r'value="S"[^>]*\bdisabled\b', h17) is not None and 'is-out-of-stock' in h17
+          and re.search(r'value="M"[^>]*\bchecked\b', h17) is not None and 'max="3"' in h17)
     s, hd, _ = req(guest, "/checkout.php")
     check("guest checkout redirected to customer login", s == 302 and hd.get("Location") == "login.php")
     _, _, h = req(guest, "/product_details.php?id=1"); t = tok(h)
@@ -146,6 +155,7 @@ try:
     _, _, h = req(cu, "/cart.php"); t = tok(h)
     cart_ids = re.findall(r'name="cart_item_ids\[\]" value="(\d+)"', h)
     check("cart has checkbox per item for selecting checkout items", len(cart_ids) == 2 and 'form="checkout_form"' in h)
+    check("cart checkboxes are checked by default", 'data-cart-select-all checked' in h and re.search(r'form="checkout_form"\s+checked', h) is not None)
     check("cart shows selected variant and discounted price", "Size: S" in h and "Color: Black" in h and "212.500" in h)
     check("cart shows product thumbnail", 'class="cart-thumb"' in h and "img/women1.jpeg" in h)
     s, hd, _ = req(cu, "/checkout.php", [("csrf_token", t)] + [("cart_item_ids[]", i) for i in cart_ids])
@@ -163,6 +173,9 @@ try:
     num = hd["Location"].split("order=")[1]
     check("stock product1 15->13", q("select stock from products where product_id=1")[0]["stock"] == 13)
     check("stock product2 15->12 (qty 3)", q("select stock from products where product_id=2")[0]["stock"] == 12)
+    check("variant stock p1 S 6->4 and p2 S 6->3",
+          q("select stock from product_variants where product_id=1 and size='S'")[0]["stock"] == 4
+          and q("select stock from product_variants where product_id=2 and size='S'")[0]["stock"] == 3)
     _, _, h = req(cu, "/")
     sold1 = q("select coalesce(sum(oi.quantity),0) as c from order_items oi join orders o on oi.order_id=o.order_id where oi.product_id=1 and o.order_status <> 'Cancelled'")[0]["c"]
     sold2 = q("select coalesce(sum(oi.quantity),0) as c from order_items oi join orders o on oi.order_id=o.order_id where oi.product_id=2 and o.order_status <> 'Cancelled'")[0]["c"]
@@ -244,14 +257,18 @@ try:
     p2n = q("select product_name from products where product_id=2")[0]["product_name"]
     check("catalog sort best_seller orders by sold count", hb.find(p2n) != -1 and hb.find(p1n) != -1 and hb.find(p2n) < hb.find(p1n))
 
-    for size, qty in (("S", "5"), ("M", "8")):
+    for size, qty in (("S", "4"), ("M", "3")):
         _, _, h = req(cu, "/product_details.php?id=1"); t = tok(h)
         req(cu, "/add_to_cart.php", {"csrf_token": t, "product_id": "1", "quantity": qty, "selected_size": size, "selected_color": "Black"})
     _, _, h = req(cu, "/cart.php"); t = tok(h)
     mid = q("select ci.cart_item_id from cart_items ci join carts c on ci.cart_id=c.cart_id join users u on c.user_id=u.user_id where u.email='qa.cust@t.test' and ci.product_id=1 and ci.selected_size='M' order by ci.cart_item_id desc limit 1")[0]["cart_item_id"]
-    s, hd, _ = req(cu, "/update_cart.php", {"csrf_token": t, "cart_item_id": str(mid), "quantity": "9"})
-    check("update_cart rejects quantity above total stock across variants",
-          s == 302 and hd.get("Location") == "cart.php?error=stock" and q("select quantity from cart_items where cart_item_id=?", (mid,))[0]["quantity"] == 8)
+    s, hd, _ = req(cu, "/update_cart.php", {"csrf_token": t, "cart_item_id": str(mid), "quantity": "4"})
+    check("update_cart rejects quantity above selected size stock",
+          s == 302 and hd.get("Location") == "cart.php?error=stock" and q("select quantity from cart_items where cart_item_id=?", (mid,))[0]["quantity"] == 3)
+    _, _, h = req(cu, "/product_details.php?id=1"); t = tok(h)
+    s, hd, _ = req(cu, "/add_to_cart.php", {"csrf_token": t, "product_id": "1", "quantity": "1", "selected_size": "S", "selected_color": "Black"})
+    s_qty = q("select coalesce(sum(quantity),0) as c from cart_items ci join carts c on ci.cart_id=c.cart_id join users u on c.user_id=u.user_id where u.email='qa.cust@t.test' and ci.product_id=1 and ci.selected_size='S'")[0]["c"]
+    check("add_to_cart checks stock per selected size only", s == 302 and s_qty == 4 and hd.get("Location") == "product_details.php?id=1")
 
     ad = client()
     _, _, h = req(ad, "/login.php"); t = tok(h)
@@ -288,17 +305,56 @@ try:
     req(ad, "/admin/orders.php", {"csrf_token": t, "order_id": str(o["order_id"]), "order_status": "Cancelled", "payment_status": "Failed"})
     check("cancel restores stock p1=15", q("select stock from products where product_id=1")[0]["stock"] == 15)
     check("cancel restores stock p2=15", q("select stock from products where product_id=2")[0]["stock"] == 15)
-    _, _, h = req(ad, "/admin/inventory.php"); t = tok(h)
+    check("cancel restores variant stock p1 S=6 and p2 S=6",
+          q("select stock from product_variants where product_id=1 and size='S'")[0]["stock"] == 6
+          and q("select stock from product_variants where product_id=2 and size='S'")[0]["stock"] == 6)
+    _, _, h = req(ad, "/admin/products.php?edit=10"); t = tok(h)
     req(ad, "/admin/update_stock.php", {"csrf_token": t, "product_id": "10", "stock": "-5"})
     check("negative stock rejected", q("select stock from products where product_id=10")[0]["stock"] == 5)
+    s, hd, _ = req(ad, "/admin/update_stock.php", {"csrf_token": t, "product_id": "10", "stock": "99"})
+    inv_after = q("select stock from products where product_id=10")[0]["stock"]
+    _, _, hinv = req(ad, "/admin/inventory.php")
+    check("direct stock update blocked for variant product",
+          s == 302 and inv_after == 5 and "This product has size variants" in hinv and "products.php?edit=10" in hinv)
+    c = sqlite3.connect(DB)
+    cur = c.execute("insert into products (category_id, product_name, description, price, cost_price, stock, image) values (1, 'QA No Variant', 'x', 100000, 50000, 2, '')")
+    no_var_id = cur.lastrowid; c.commit(); c.close()
+    _, _, h = req(ad, "/admin/inventory.php"); t2 = tok(h)
+    s, hd, _ = req(ad, "/admin/update_stock.php", {"csrf_token": t2, "product_id": str(no_var_id), "stock": "7"})
+    check("quick stock update still works for product without variants",
+          s == 302 and q("select stock from products where product_id=?", (no_var_id,))[0]["stock"] == 7)
     _, _, h = req(ad, "/admin/products.php"); t = tok(h)
     check("products view has multipart form + csrf + cost_price", "multipart/form-data" in h and 'name="cost_price"' in h and 'name="csrf_token"' in h)
-    check("products view has size price and color variant fields", 'name="variant_price[S]"' in h and 'name="variant_price[XL]"' in h and 'name="colors"' in h)
+    check("products view has size price, size stock, and color variant fields",
+          'name="variant_price[S]"' in h and 'name="variant_price[XL]"' in h and 'name="variant_stock[S]"' in h and 'name="variant_stock[XL]"' in h and 'name="colors"' in h)
+    s, hd, _ = req(ad, "/admin/products.php", {"csrf_token": t, "action": "create", "category_id": "1", "product_name": "QA Variant Product", "description": "x", "price": "200000", "cost_price": "100000", "stock": "0", "variant_price[S]": "200000", "variant_price[M]": "210000", "variant_stock[S]": "2", "variant_stock[M]": "5", "colors": "Black"})
+    qa_prod = q("select product_id, stock from products where product_name='QA Variant Product'")
+    qa_vars = q("select size, stock from product_variants where product_id=?", (qa_prod[0]["product_id"],)) if qa_prod else []
+    check("admin create saves variant_stock and computes total stock",
+          s == 302 and bool(qa_prod) and qa_prod[0]["stock"] == 7 and {r["size"]: r["stock"] for r in qa_vars} == {"S": 2, "M": 5})
     _, _, h = req(ad, "/admin/products.php?edit=16"); t = tok(h)
     check("admin edit shows gallery upload multiple + delete per photo",
           'name="gallery_images[]"' in h and "multiple" in h and "delete_gallery_image" in h and "prod_women_dress_alt.jpg" in h)
     _, _, h = req(ad, "/admin/products.php?edit=34")
-    check("admin edit keeps free size label One Size", 'name="variant_price[One Size]"' in h and 'name="variant_price[S]"' not in h)
+    check("admin edit keeps free size label One Size", 'name="variant_price[One Size]"' in h and 'name="variant_price[S]"' not in h and 'name="variant_stock[One Size]"' in h and 'value="12"' in h)
+    p16 = q("select * from products where product_id=16")[0]
+    v16 = q("select size, price from product_variants where product_id=16 order by variant_id")
+    _, _, h = req(ad, "/admin/products.php?edit=16"); t16 = tok(h)
+    upd = [("csrf_token", t16), ("action", "update"), ("product_id", "16"), ("category_id", str(p16["category_id"])),
+           ("product_name", p16["product_name"]), ("description", p16["description"] or ""),
+           ("price", str(p16["price"])), ("cost_price", str(p16["cost_price"])), ("stock", str(p16["stock"])), ("colors", "Cream, Navy, Dusty Pink")]
+    for row in v16:
+        upd.append((f"variant_price[{row['size']}]", str(row["price"])))
+    upd += [("variant_stock[S]", "9"), ("variant_stock[L]", "4"), ("variant_stock[XL]", "4")]
+    s, hd, _ = req(ad, "/admin/products.php", upd)
+    st16 = {r["size"]: r["stock"] for r in q("select size, stock from product_variants where product_id=16")}
+    check("admin update saves variant_stock and keeps old stock when omitted",
+          s == 302 and st16 == {"S": 9, "M": 4, "L": 4, "XL": 4} and q("select stock from products where product_id=16")[0]["stock"] == 21)
+    _, _, h = req(ad, "/admin/products.php?edit=16"); t16 = tok(h)
+    bad = [("csrf_token", t16)] + [(k, ("-1" if k == "variant_stock[S]" else v)) for k, v in upd[1:]]
+    s, hd, _ = req(ad, "/admin/products.php", bad)
+    check("admin update rejects negative variant stock",
+          s == 302 and hd.get("Location") == "products.php?edit=16" and q("select stock from product_variants where product_id=16 and size='S'")[0]["stock"] == 9)
     tmp_img = REPO / "img" / "qa_temp_gallery.jpg"
     shutil.copy(REPO / "img" / "prod_women_dress.jpg", tmp_img)
     c = sqlite3.connect(DB)

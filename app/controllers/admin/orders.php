@@ -79,7 +79,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         // Restore stock atomically if transitioning into Cancelled
         if ($oldOrderStatus !== 'Cancelled' && $newOrderStatus === 'Cancelled') {
-            $iStmt = mysqli_prepare($conn, 'SELECT product_id, quantity FROM order_items WHERE order_id = ?');
+            $iStmt = mysqli_prepare($conn, 'SELECT product_id, quantity, selected_size FROM order_items WHERE order_id = ?');
             mysqli_stmt_bind_param($iStmt, 'i', $orderId);
             mysqli_stmt_execute($iStmt);
             $iRes = mysqli_stmt_get_result($iStmt);
@@ -92,13 +92,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             mysqli_stmt_close($iStmt);
 
             $rStmt = mysqli_prepare($conn, 'UPDATE products SET stock = stock + ? WHERE product_id = ?');
+            $rvStmt = mysqli_prepare($conn, 'UPDATE product_variants SET stock = stock + ? WHERE product_id = ? AND size = ?');
             foreach ($restoreItems as $ri) {
                 $qty = (int) $ri['quantity'];
                 $pid = (int) $ri['product_id'];
-                mysqli_stmt_bind_param($rStmt, 'ii', $qty, $pid);
-                mysqli_stmt_execute($rStmt);
+                $sizeLabel = trim((string) ($ri['selected_size'] ?? ''));
+                $restoredVariant = false;
+                if ($sizeLabel !== '') {
+                    mysqli_stmt_bind_param($rvStmt, 'iis', $qty, $pid, $sizeLabel);
+                    mysqli_stmt_execute($rvStmt);
+                    $restoredVariant = mysqli_stmt_affected_rows($rvStmt) === 1;
+                }
+                if ($restoredVariant) {
+                    sync_product_total_stock($conn, $pid);
+                } else {
+                    mysqli_stmt_bind_param($rStmt, 'ii', $qty, $pid);
+                    mysqli_stmt_execute($rStmt);
+                }
             }
             mysqli_stmt_close($rStmt);
+            mysqli_stmt_close($rvStmt);
         }
 
         $uOrd = mysqli_prepare($conn, 'UPDATE orders SET order_status = ?, tracking_number = ?, courier = ? WHERE order_id = ?');

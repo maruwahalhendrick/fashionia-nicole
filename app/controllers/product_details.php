@@ -28,11 +28,18 @@ $galleryImages = [];
 $similarProducts = [];
 if ($product) {
     $galleryImages = get_product_gallery($conn, (int) $product['product_id'], (string) ($product['image'] ?? ''));
-    $sizePrices = get_product_size_prices($conn, (int) $product['product_id']);
+    $variants = get_product_variants($conn, (int) $product['product_id']);
+    foreach ($variants as $sizeLabel => $variant) {
+        $sizePrices[(string) $sizeLabel] = $variant['price'];
+    }
     $colorOptions = get_product_colors($conn, (int) $product['product_id']);
     $promotions = get_active_promotions($conn);
     if (!empty($sizePrices)) {
         $sizeDeals = get_product_size_deals($sizePrices, $promotions, (int) $product['product_id']);
+        foreach ($sizeDeals as $sizeLabel => &$sizeDeal) {
+            $sizeDeal['stock'] = (int) ($variants[(string) $sizeLabel]['stock'] ?? 0);
+        }
+        unset($sizeDeal);
     } else {
         $deal = best_product_promotion($promotions, (int) $product['product_id'], (float) $product['price']);
         $sizeDeals = [
@@ -41,6 +48,7 @@ if ($product) {
                 'final' => $deal['final'],
                 'saved' => $deal['saved'],
                 'promotion_name' => $deal['promotion']['promotion_name'] ?? '',
+                'stock' => (int) $product['stock'],
             ],
         ];
     }

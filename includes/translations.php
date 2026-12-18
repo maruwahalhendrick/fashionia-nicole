@@ -333,6 +333,8 @@ return [
         'admin.products.price_hint' => 'Harga dasar. Harga mulai dari memakai harga ukuran terendah.',
         'admin.products.variant_prices' => 'Harga per Ukuran (S–XL)',
         'admin.products.variant_prices_hint' => 'Isi harga tiap ukuran. Kosongkan untuk memakai harga dasar.',
+        'admin.products.size_stock' => 'Stok :size',
+        'admin.products.stock_hint' => 'Stok total dihitung otomatis dari total stok per ukuran.',
         'admin.products.size_price' => 'Harga Ukuran :size (Rp)',
         'admin.products.colors' => 'Pilihan Warna',
         'admin.products.colors_hint' => 'Pisahkan dengan koma, contoh: Black, Cream, Navy.',
@@ -427,9 +429,12 @@ return [
         'admin.inventory.col_category' => 'Kategori',
         'admin.inventory.col_current_stock' => 'Stok Saat Ini',
         'admin.inventory.col_update_stock' => 'Perbarui Stok',
+        'admin.inventory.edit_variants' => 'Edit Stok Ukuran',
         'flash.stock.invalid' => 'Jumlah stok harus berupa angka bulat tidak negatif (>= 0).',
         'flash.stock.updated' => 'Stok produk berhasil diperbarui menjadi :stock.',
         'flash.stock.failed' => 'Gagal memperbarui stok produk.',
+        'flash.stock.variant_blocked' => 'Produk ini memiliki varian ukuran. Perbarui stok per ukuran melalui halaman edit produk.',
+        'flash.product.invalid_stock' => 'Stok per ukuran harus berupa angka bulat tidak negatif (>= 0).',
 
         // Admin marketing
         'admin.marketing.tabs_aria' => 'Modul pemasaran',
@@ -933,6 +938,8 @@ return [
         'admin.products.price_hint' => 'Base price. The starting price uses the lowest size price.',
         'admin.products.variant_prices' => 'Price per Size (S–XL)',
         'admin.products.variant_prices_hint' => 'Fill the price for each size. Leave empty to use the base price.',
+        'admin.products.size_stock' => 'Stock :size',
+        'admin.products.stock_hint' => 'Total stock is calculated automatically from the size stock total.',
         'admin.products.size_price' => ':size Price (Rp)',
         'admin.products.colors' => 'Color Options',
         'admin.products.colors_hint' => 'Separate with commas, e.g. Black, Cream, Navy.',
@@ -1027,9 +1034,12 @@ return [
         'admin.inventory.col_category' => 'Category',
         'admin.inventory.col_current_stock' => 'Current Stock',
         'admin.inventory.col_update_stock' => 'Update Stock',
+        'admin.inventory.edit_variants' => 'Edit Size Stock',
         'flash.stock.invalid' => 'Stock quantity must be a non-negative whole number (>= 0).',
         'flash.stock.updated' => 'Product stock updated to :stock.',
         'flash.stock.failed' => 'Failed to update product stock.',
+        'flash.stock.variant_blocked' => 'This product has size variants. Update stock per size from the product edit page.',
+        'flash.product.invalid_stock' => 'Stock per size must be a non-negative whole number (>= 0).',
 
         // Admin marketing
         'admin.marketing.tabs_aria' => 'Marketing modules',

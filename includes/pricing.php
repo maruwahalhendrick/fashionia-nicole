@@ -107,6 +107,45 @@ function get_product_size_prices($conn, int $productId): array
 }
 
 /**
+ * Per-size price and stock for a product.
+ *
+ * @return array<string, array{price: float, stock: int}>
+ */
+function get_product_variants($conn, int $productId): array
+{
+    $variants = [];
+    $stmt = mysqli_prepare($conn, 'SELECT size, price, stock FROM product_variants WHERE product_id = ? ORDER BY variant_id ASC');
+    if (!$stmt) {
+        return [];
+    }
+    mysqli_stmt_bind_param($stmt, 'i', $productId);
+    mysqli_stmt_execute($stmt);
+    $res = mysqli_stmt_get_result($stmt);
+    while ($res && ($row = mysqli_fetch_assoc($res))) {
+        $variants[(string) $row['size']] = [
+            'price' => (float) $row['price'],
+            'stock' => (int) ($row['stock'] ?? 0),
+        ];
+    }
+    mysqli_stmt_close($stmt);
+    return $variants;
+}
+
+/**
+ * Recalculate products.stock as the sum of all size variant stock.
+ */
+function sync_product_total_stock($conn, int $productId): void
+{
+    $stmt = mysqli_prepare($conn, 'UPDATE products SET stock = COALESCE((SELECT SUM(stock) FROM product_variants WHERE product_id = ?), 0) WHERE product_id = ?');
+    if (!$stmt) {
+        return;
+    }
+    mysqli_stmt_bind_param($stmt, 'ii', $productId, $productId);
+    mysqli_stmt_execute($stmt);
+    mysqli_stmt_close($stmt);
+}
+
+/**
  * @return string[]
  */
 function get_product_colors($conn, int $productId): array

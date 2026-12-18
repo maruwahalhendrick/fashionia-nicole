@@ -22,7 +22,9 @@ if ($cartItemId <= 0 || $quantity <= 0) {
     exit();
 }
 
-$sql = 'SELECT ci.cart_id, ci.product_id, p.stock
+$sql = 'SELECT ci.cart_id, ci.product_id, ci.selected_size, p.stock,
+               (SELECT pv.stock FROM product_variants pv WHERE pv.product_id = ci.product_id AND pv.size = ci.selected_size LIMIT 1) AS variant_stock,
+               EXISTS(SELECT 1 FROM product_variants pv WHERE pv.product_id = ci.product_id) AS has_variants
         FROM cart_items ci
         JOIN carts c ON ci.cart_id = c.cart_id
         JOIN products p ON ci.product_id = p.product_id
@@ -41,17 +43,23 @@ if (!$item) {
 }
 
 $otherQty = 0;
-$sumStmt = mysqli_prepare($conn, 'SELECT COALESCE(SUM(quantity), 0) AS total FROM cart_items WHERE cart_id = ? AND product_id = ? AND cart_item_id <> ?');
+$sumStmt = mysqli_prepare($conn, 'SELECT quantity, selected_size FROM cart_items WHERE cart_id = ? AND product_id = ? AND cart_item_id <> ?');
 $cartId = (int) $item['cart_id'];
 $productId = (int) $item['product_id'];
+$hasVariants = (int) ($item['has_variants'] ?? 0) > 0;
+$itemSize = (string) ($item['selected_size'] ?? '');
 mysqli_stmt_bind_param($sumStmt, 'iii', $cartId, $productId, $cartItemId);
 mysqli_stmt_execute($sumStmt);
 $sumRes = mysqli_stmt_get_result($sumStmt);
-$sumRow = $sumRes ? mysqli_fetch_assoc($sumRes) : null;
+while ($sumRes && ($sumRow = mysqli_fetch_assoc($sumRes))) {
+    if (!$hasVariants || (string) ($sumRow['selected_size'] ?? '') === $itemSize) {
+        $otherQty += (int) $sumRow['quantity'];
+    }
+}
 mysqli_stmt_close($sumStmt);
-$otherQty = (int) ($sumRow['total'] ?? 0);
 
-if ($otherQty + $quantity > (int) $item['stock']) {
+$availableStock = $hasVariants ? (int) ($item['variant_stock'] ?? 0) : (int) $item['stock'];
+if ($availableStock <= 0 || $otherQty + $quantity > $availableStock) {
     header('Location: cart.php?error=stock');
     exit();
 }

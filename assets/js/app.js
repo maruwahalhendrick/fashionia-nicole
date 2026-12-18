@@ -44,12 +44,45 @@ document.addEventListener('DOMContentLoaded', () => {
     refreshCartSelection();
   }
 
-  // Product variant price preview
+  // Product variant price and stock preview
   const sizeInputs = [...document.querySelectorAll('input[name="selected_size"][data-final]')];
   const priceOriginal = document.querySelector('[data-price-original]');
   const priceFinal = document.querySelector('[data-price-final]');
   const promoBadge = document.querySelector('[data-promo-badge]');
-  if (sizeInputs.length && priceFinal) {
+  const stockDisplay = document.querySelector('[data-stock-display]');
+  const qtyInput = document.querySelector('.qty-input');
+  const renderStockDisplay = (stock) => {
+    if (!stockDisplay) return;
+    stockDisplay.textContent = '';
+    const count = Math.max(0, Number(stock) || 0);
+    if (count <= 0) {
+      const badge = document.createElement('span');
+      badge.className = 'badge badge-out';
+      badge.textContent = stockDisplay.dataset.labelOut || '';
+      stockDisplay.appendChild(badge);
+    } else if (count <= 5) {
+      const strong = document.createElement('strong');
+      strong.className = 'low-stock-label';
+      strong.textContent = (stockDisplay.dataset.labelLow || '').replace('{count}', String(count));
+      stockDisplay.appendChild(strong);
+    } else {
+      stockDisplay.appendChild(document.createTextNode((stockDisplay.dataset.labelAvailable || '') + ' '));
+      const strong = document.createElement('strong');
+      strong.textContent = String(count);
+      stockDisplay.appendChild(strong);
+    }
+  };
+  const refreshVariantStock = (input) => {
+    const stock = Number(input.dataset.stock || 0);
+    renderStockDisplay(stock);
+    if (qtyInput) {
+      qtyInput.max = String(stock);
+      if (Number(qtyInput.value) > stock) {
+        qtyInput.value = String(Math.max(1, stock));
+      }
+    }
+  };
+  if (sizeInputs.length && (priceFinal || stockDisplay)) {
     const formatRupiah = (value) => 'Rp ' + Math.round(value).toLocaleString('id-ID');
     const refreshVariantPrice = (input) => {
       const original = Number(input.dataset.original || 0);
@@ -59,17 +92,23 @@ document.addEventListener('DOMContentLoaded', () => {
         priceOriginal.textContent = formatRupiah(original);
         priceOriginal.hidden = !hasDiscount;
       }
-      priceFinal.textContent = formatRupiah(final);
+      if (priceFinal) priceFinal.textContent = formatRupiah(final);
       if (promoBadge) {
         promoBadge.textContent = input.dataset.promo || '';
         promoBadge.hidden = !(input.dataset.promo && hasDiscount);
       }
     };
     sizeInputs.forEach((input) => input.addEventListener('change', () => {
-      if (input.checked) refreshVariantPrice(input);
+      if (input.checked) {
+        refreshVariantPrice(input);
+        refreshVariantStock(input);
+      }
     }));
     const checkedSize = sizeInputs.find((input) => input.checked);
-    if (checkedSize) refreshVariantPrice(checkedSize);
+    if (checkedSize) {
+      refreshVariantPrice(checkedSize);
+      refreshVariantStock(checkedSize);
+    }
   }
 
   // Mock QRIS QR code

@@ -38,7 +38,11 @@ if (!$product) {
     exit();
 }
 
-$sizePrices = get_product_size_prices($conn, $productId);
+$variants = get_product_variants($conn, $productId);
+$sizePrices = [];
+foreach ($variants as $sizeLabel => $variant) {
+    $sizePrices[(string) $sizeLabel] = $variant['price'];
+}
 $colorOptions = get_product_colors($conn, $productId);
 
 $sizeVal = null;
@@ -66,7 +70,11 @@ if ($colorOptions !== []) {
     $colorVal = substr($selectedColor, 0, 50);
 }
 
-$availableStock = (int) $product['stock'];
+if ($variants !== [] && $sizeVal !== null && isset($variants[$sizeVal])) {
+    $availableStock = (int) $variants[$sizeVal]['stock'];
+} else {
+    $availableStock = (int) $product['stock'];
+}
 if ($availableStock <= 0 || $quantity > $availableStock) {
     set_flash('error', t('flash.cart.stock_insufficient'));
     header('Location: ' . $redirectProduct);
@@ -85,9 +93,15 @@ $res = mysqli_stmt_get_result($stmt);
 $existing = null;
 $productQtyInCart = 0;
 while ($res && ($row = mysqli_fetch_assoc($res))) {
-    $productQtyInCart += (int) $row['quantity'];
     $rowSize = $row['selected_size'] ?? null;
     $rowColor = $row['selected_color'] ?? null;
+    if ($variants !== []) {
+        if ($rowSize === $sizeVal) {
+            $productQtyInCart += (int) $row['quantity'];
+        }
+    } else {
+        $productQtyInCart += (int) $row['quantity'];
+    }
     if ($rowSize === $sizeVal && $rowColor === $colorVal) {
         $existing = $row;
     }

@@ -74,6 +74,23 @@ $parseSizePrices = static function (array $post, float $fallbackPrice, array $fa
     }
     return $prices;
 };
+$parseSizeStocks = static function (array $post, array $sizes, array $fallbackStocks = []): ?array {
+    $stocks = [];
+    $posted = $post['variant_stock'] ?? [];
+    foreach ($sizes as $size) {
+        $raw = is_array($posted) ? ($posted[$size] ?? null) : null;
+        if ($raw === null || trim((string) $raw) === '') {
+            $stocks[$size] = max(0, (int) ($fallbackStocks[$size] ?? 0));
+            continue;
+        }
+        $raw = trim((string) $raw);
+        if (!preg_match('/^\d+$/', $raw)) {
+            return null;
+        }
+        $stocks[$size] = (int) $raw;
+    }
+    return $stocks;
+};
 $parseColors = static function (string $raw): array {
     $colors = [];
     foreach (explode(',', $raw) as $color) {
@@ -136,18 +153,20 @@ $deleteGalleryImages = static function ($conn, int $productId, array $imageIds):
     }
     mysqli_stmt_close($del);
 };
-$saveVariantsAndColors = static function ($conn, int $productId, array $sizePrices, array $colors): void {
+$saveVariantsAndColors = static function ($conn, int $productId, array $sizePrices, array $sizeStocks, array $colors): void {
     $delV = mysqli_prepare($conn, 'DELETE FROM product_variants WHERE product_id = ?');
     mysqli_stmt_bind_param($delV, 'i', $productId);
     mysqli_stmt_execute($delV);
     mysqli_stmt_close($delV);
 
-    $insV = mysqli_prepare($conn, 'INSERT INTO product_variants (product_id, size, price) VALUES (?, ?, ?)');
+    $insV = mysqli_prepare($conn, 'INSERT INTO product_variants (product_id, size, price, stock) VALUES (?, ?, ?, ?)');
     foreach ($sizePrices as $size => $price) {
-        mysqli_stmt_bind_param($insV, 'isd', $productId, $size, $price);
+        $sizeStock = max(0, (int) ($sizeStocks[$size] ?? 0));
+        mysqli_stmt_bind_param($insV, 'isdi', $productId, $size, $price, $sizeStock);
         mysqli_stmt_execute($insV);
     }
     mysqli_stmt_close($insV);
+    sync_product_total_stock($conn, $productId);
 
     $delC = mysqli_prepare($conn, 'DELETE FROM product_colors WHERE product_id = ?');
     mysqli_stmt_bind_param($delC, 'i', $productId);
@@ -175,6 +194,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $costPrice = (float) ($_POST['cost_price'] ?? 0);
         $stock = (int) ($_POST['stock'] ?? -1);
         $sizePrices = $parseSizePrices($_POST, max(0.0, $basePrice));
+        $sizeStocks = $parseSizeStocks($_POST, array_keys($sizePrices), []);
         $colors = $parseColors((string) ($_POST['colors'] ?? ''));
         $price = min($sizePrices);
         $marginsOk = $meetsMinimumMargin($price, $costPrice);
@@ -183,8 +203,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $marginsOk = false;
             }
         }
+        if ($sizeStocks === null) {
+            set_flash('error', t('flash.product.invalid_stock'));
+            header('Location: products.php');
+            exit();
+        }
+        $stock = array_sum($sizeStocks);
 
-        if ($name === '' || $categoryId <= 0 || $basePrice < 0 || $costPrice < 0 || $stock < 0) {
+        if ($name === '' || $categoryId <= 0 || $basePrice < 0 || $costPrice < 0) {
             set_flash('error', t('flash.product.invalid_create'));
         } elseif (!$marginsOk) {
             set_flash('error', t('flash.product.margin_invalid'));
@@ -202,7 +228,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 mysqli_stmt_bind_param($stmt, 'issddis', $categoryId, $name, $desc, $price, $costPrice, $stock, $image);
                 if (mysqli_stmt_execute($stmt)) {
                     $newProductId = (int) mysqli_insert_id($conn);
-                    $saveVariantsAndColors($conn, $newProductId, $sizePrices, $colors);
+                    $saveVariantsAndColors($conn, $newProductId, $sizePrices, $sizeStocks, $colors);
                     $galleryError = $saveGalleryUploads($conn, $newProductId, $_FILES['gallery_images'] ?? []);
                     if ($galleryError !== null) {
                         set_flash('error', $galleryError);
@@ -227,8 +253,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $basePrice = (float) ($_POST['price'] ?? -1);
         $costPrice = (float) ($_POST['cost_price'] ?? 0);
         $stock = (int) ($_POST['stock'] ?? -1);
-        $existingSizeLabels = $productId > 0 ? array_keys(get_product_size_prices($conn, $productId)) : [];
+        $existingVariants = $productId > 0 ? get_product_variants($conn, $productId) : [];
+        $existingSizeLabels = array_keys($existingVariants);
+        $existingSizeStocks = array_map(static fn (array $v): int => (int) $v['stock'], $existingVariants);
         $sizePrices = $parseSizePrices($_POST, max(0.0, $basePrice), $existingSizeLabels);
+        $sizeStocks = $parseSizeStocks($_POST, array_keys($sizePrices), $existingSizeStocks);
         $colors = $parseColors((string) ($_POST['colors'] ?? ''));
         $price = min($sizePrices);
         $marginsOk = $meetsMinimumMargin($price, $costPrice);
@@ -237,8 +266,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $marginsOk = false;
             }
         }
+        if ($sizeStocks === null) {
+            set_flash('error', t('flash.product.invalid_stock'));
+            header('Location: products.php?edit=' . $productId);
+            exit();
+        }
+        $stock = array_sum($sizeStocks);
 
-        if ($productId <= 0 || $name === '' || $categoryId <= 0 || $basePrice < 0 || $costPrice < 0 || $stock < 0) {
+        if ($productId <= 0 || $name === '' || $categoryId <= 0 || $basePrice < 0 || $costPrice < 0) {
             set_flash('error', t('flash.product.invalid_update'));
         } elseif (!$marginsOk) {
             set_flash('error', t('flash.product.margin_invalid'));
@@ -266,7 +301,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     );
                     mysqli_stmt_bind_param($stmt, 'issddisi', $categoryId, $name, $desc, $price, $costPrice, $stock, $image, $productId);
                     if (mysqli_stmt_execute($stmt)) {
-                        $saveVariantsAndColors($conn, $productId, $sizePrices, $colors);
+                        $saveVariantsAndColors($conn, $productId, $sizePrices, $sizeStocks, $colors);
                         $removeImages = $_POST['remove_images'] ?? [];
                         if (is_array($removeImages)) {
                             $deleteGalleryImages($conn, $productId, $removeImages);
@@ -462,7 +497,7 @@ if ($editId > 0) {
     }
     mysqli_stmt_close($eStmt);
     if ($editingProduct) {
-        $editingVariants = get_product_size_prices($conn, $editId);
+        $editingVariants = get_product_variants($conn, $editId);
         $editingColors = implode(', ', get_product_colors($conn, $editId));
         $gRes = mysqli_query($conn, 'SELECT image_id, image_name FROM product_images WHERE product_id = ' . (int) $editId . ' ORDER BY image_id ASC');
         while ($gRes && ($gRow = mysqli_fetch_assoc($gRes))) {

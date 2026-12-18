@@ -61,7 +61,8 @@ fashionia-nicole/
 │   ├── migration_v5.sql                      # 20 new products + gallery + promotions
 │   ├── migration_v6.sql                      # Natural size labels (One Size, Medium, 38–42)
 │   ├── migration_v7.sql                      # Static shipping, courier/tracking, payment proof, order status log
-│   └── migration_v8.sql                      # English primary catalog descriptions & status log notes
+│   ├── migration_v8.sql                      # English primary catalog descriptions & status log notes
+│   └── migration_v9.sql                      # Per-size variant stock (product_variants.stock)
 ├── docs/                                     # User guide PDF
 ├── img/                                      # Product images, logo, banner
 ├── tools/
@@ -92,9 +93,9 @@ Default database name: `db_sales_retail`.
 | Table | Purpose |
 |---|---|
 | `categories` | Product categories: Women, Men, Shoes, Bags, Accessories |
-| `products` | Product data: name, description, price, cost price (HPP), stock, main image |
+| `products` | Product data: name, description, price, cost price (HPP), total stock (sum of size stock), main image |
 | `product_images` | Additional gallery images per product |
-| `product_variants` | Price per size label (free-form, e.g. S–XL, 38–42, One Size, Medium) |
+| `product_variants` | Price and stock per size label (free-form, e.g. S–XL, 38–42, One Size, Medium) |
 | `product_colors` | Color options per product |
 | `promotions` | Discount promotions for a specific product or all products |
 | `vouchers` | Voucher codes with percentage or fixed-amount discounts |
@@ -183,8 +184,9 @@ For clothing and shoes, the price per size rises by Rp 10.000 from the smallest 
   5. `database/migration_v6.sql` (only for databases that ran the old v5)
   6. `database/migration_v7.sql` (static shipping, courier/tracking, payment proof, order status log)
   7. `database/migration_v8.sql` (English product, promotion, and voucher descriptions; English status log backfill note)
+  8. `database/migration_v9.sql` (per-size stock in `product_variants.stock`, backfilled from `products.stock`)
 
-`migration_v5.sql` uses `INSERT IGNORE` and explicit IDs, so it is safe to run again without duplicating data. `migration_v6.sql` changes the size column to `varchar(20)` and replaces the variants of products 27–35 with natural labels. `migration_v7.sql` adds shipping, courier/tracking, and payment proof columns, plus the `order_status_logs` table. `migration_v8.sql` translates the seeded descriptions to English.
+`migration_v5.sql` uses `INSERT IGNORE` and explicit IDs, so it is safe to run again without duplicating data. `migration_v6.sql` changes the size column to `varchar(20)` and replaces the variants of products 27–35 with natural labels. `migration_v7.sql` adds shipping, courier/tracking, and payment proof columns, plus the `order_status_logs` table. `migration_v8.sql` translates the seeded descriptions to English. `migration_v9.sql` adds `product_variants.stock` and splits each product's existing `products.stock` evenly across its size variants (the remainder goes to the first variant). `products.stock` remains the aggregate total.
 
 ---
 
@@ -216,11 +218,15 @@ For clothing and shoes, the price per size rises by Rp 10.000 from the smallest 
 
 ### Stock
 
-- Product stock decreases when an order is created.
-- Stock reduction uses the condition `stock >= quantity` so stock never goes negative.
-- When a customer adds a product to the cart, the total quantity across all variants of the same product cannot exceed stock.
-- The same rule applies when the customer changes quantity in the cart.
-- If an admin cancels an order, product stock is restored automatically.
+- Stock is tracked per size in `product_variants.stock`. `products.stock` is always the sum of all size stock for that product.
+- Products without size variants use `products.stock` directly.
+- Size stock decreases when an order is created. The reduction uses the condition `stock >= quantity` so stock never goes negative, and then `products.stock` is synced from the variant total.
+- When a customer adds a product to the cart, the total quantity in the cart for the same product and selected size cannot exceed that size's stock. Products without variants are checked against `products.stock`.
+- The same per-size rule applies when the customer changes quantity in the cart.
+- If an admin cancels an order, the size stock and total product stock are restored automatically.
+- Admin product create/edit accepts per-size stock and recalculates the total product stock. On edit, a size whose stock field is not sent keeps its old stock. Negative or non-integer size stock is rejected.
+- For products with size variants, direct stock update on the Inventory page is blocked with a clear message; the Inventory page links to the product edit page instead. Products without variants can still use quick stock update.
+- The product detail page uses per-size stock: sizes with 0 stock are disabled and styled as out of stock, the first in-stock size is selected, the stock label follows the selected size, and the quantity limit is the selected size's stock.
 
 ### Order status and payment
 
@@ -250,7 +256,7 @@ For clothing and shoes, the price per size rises by Rp 10.000 from the smallest 
 - **Gender navigation:** All / Women / Men (`?gender=women|men`).
 - **Sort:** Default (by category), Newest, Lowest price, Highest price, Best seller.
 - **Filter drawer:** size, color, and price range, with active chips and reset.
-- Filters and sort keep the active `category` and `search` parameters.
+- Filters and sort keep the active `category` and `search` parameters. The filter form prints each hidden parameter (including `category` and `search`) only once.
 - When sort or a filter is active, the catalog shows one global sorted result grid.
 - Product cards show:
   - Main image
@@ -271,12 +277,13 @@ For clothing and shoes, the price per size rises by Rp 10.000 from the smallest 
   - Previous/next buttons
   - Left/right arrow keyboard navigation
 - Size guide dialog adapted to the product category.
-- Size options per product type (S–XL for clothing, 38–42 for shoes, One Size/Medium for bags and accessories) with individual prices.
+- Size options per product type (S–XL for clothing, 38–42 for shoes, One Size/Medium for bags and accessories) with individual prices and stock.
 - Color options.
 - Promotion price and badge follow the selected size.
-- Quantity input limited to available stock.
+- Sizes with 0 stock are disabled and shown as crossed out; the first size with stock above 0 is selected automatically.
+- The stock label (available, low stock 1–5, or out of stock) and quantity input maximum follow the selected size.
 - Add-to-cart button (login required to continue).
-- Add-to-cart is disabled when stock is 0.
+- Add-to-cart is disabled when all sizes have 0 stock.
 - Low-stock label.
 - Similar products (up to 4 from the same category).
 - Dynamic WhatsApp share button that follows the selected size and color.
@@ -290,9 +297,9 @@ For clothing and shoes, the price per size rises by Rp 10.000 from the smallest 
 - Shows product thumbnails next to product names.
 - Shows selected size and color variants.
 - Shows original and sale prices when applicable.
-- Quantity stepper (−/+ buttons) with validation against total stock across all variants of the same product.
+- Quantity stepper (−/+ buttons) with validation against stock of the selected size (or product stock when there are no variants).
 - Remove item from the cart.
-- Checkbox per item for **partial checkout**: only checked items go to checkout.
+- Checkbox per item for **partial checkout**: only checked items go to checkout. All items and the select-all checkbox start checked, so the checkout button is active when the cart has items.
 - Cart total and selected item total.
 
 ### 6.4 Checkout
@@ -383,9 +390,10 @@ Admins log in at `/admin/login.php`. Admin menu:
 - Delete a gallery image through the `delete_gallery_image` action:
   - Removes the `product_images` row for the product
   - Removes the physical file if no other product uses it
-- Set price per size. Existing free-form size labels (e.g. One Size or Medium) are kept when editing.
+- Set price and stock per size. Existing free-form size labels (e.g. One Size or Medium) are kept when editing. If a size stock field is not sent on edit, the old stock is kept.
+- Total product stock is calculated automatically from the sum of size stock.
 - Set color options.
-- Set stock, price, and HPP with the minimum 5% margin validation.
+- Set base price, HPP, and fallback stock with the minimum 5% margin validation.
 - Thumbnail column in the product list.
 
 ### 7.3 Orders
@@ -395,7 +403,7 @@ Admins log in at `/admin/login.php`. Admin menu:
 - Update order status, payment status, courier, and tracking number.
 - Status changes write a row to `order_status_logs`.
 - Orders view shows the status history timeline.
-- Cancelling an order restores product stock.
+- Cancelling an order restores size stock and syncs total product stock.
 
 ### 7.4 Delivery
 
@@ -407,8 +415,8 @@ Admins log in at `/admin/login.php`. Admin menu:
 
 - Stock summary.
 - Low-stock and out-of-stock filters.
-- Quick stock update.
-- Negative stock is rejected.
+- Quick stock update for products without variants; negative stock is rejected.
+- Products with size variants show an **Edit Size Stock** link to `products.php?edit=<id>` and reject direct stock updates with a clear message.
 
 ### 7.6 Sales & Profit
 
@@ -498,7 +506,7 @@ Admins log in at `/admin/login.php`. Admin menu:
 - **PHP errors are hidden** by default; enabled only with `APP_DEBUG=1`.
 - **Database transactions** for order creation, stock reduction, and voucher validation.
 - **Order cancellation** restores stock inside a transaction.
-- **Generic error messages** on unexpected failures (no raw exception messages shown).
+- **Generic error messages** on unexpected failures (no raw exception messages shown). A failed database connection is logged with `error_log()` and the user sees a generic message unless `APP_DEBUG=1` is set.
 
 ---
 
@@ -515,7 +523,7 @@ Admins log in at `/admin/login.php`. Admin menu:
 7. Open `http://localhost/fashionia/`.
 8. Log in as admin at `http://localhost/fashionia/admin/login.php`.
 
-For an existing database with data, do not import the full dump. Back up first, then import migration files `v2` through `v8` in order.
+For an existing database with data, do not import the full dump. Back up first, then import migration files `v2` through `v9` in order.
 
 ---
 
@@ -527,7 +535,7 @@ The project has an end-to-end verification script:
 python3 tools/verify.py
 ```
 
-Expected result: **89 checks, FAILED 0**, with no PHP errors in the server log.
+Expected result: **100 checks, FAILED 0**, with no PHP errors in the server log.
 
 The script:
 - Builds a temporary test database from `database/db_sales_retail.sql`.
@@ -535,7 +543,10 @@ The script:
 - Tests guest, customer, and admin flows.
 - Tests the catalog, search, sorting, filters, gender navigation, sold counts, gallery, cart, checkout, vouchers, mock payment, orders, cancellation, payment proof upload, guest tracking, and admin pages.
 - Checks that the default UI language is English and that the EN/ID toggle works.
-- Tests stock validation across variants in `update_cart.php`.
+- Tests filter form hidden inputs are not duplicated.
+- Tests cart checkboxes start checked.
+- Tests per-size stock on the product detail page (out-of-stock size disabled, first in-stock size selected, quantity max), add-to-cart, update-cart, checkout deduction, and cancel restore.
+- Tests admin size stock create/update, old stock retention when omitted, negative size stock rejection, and blocked direct stock update on Inventory.
 - Tests voucher validation inside the transaction.
 - Tests deleting a single gallery image.
 - Confirms there are no PHP errors in the server log.
@@ -576,4 +587,4 @@ On Linux, the script uses `tools/shim.php` as a SQLite compatibility layer when 
 - Main branch: `main`
 - The `docs/` folder contains one user guide PDF.
 - Primary documentation: `DOCUMENTATION.md` (English); secondary documentation: `DOKUMENTASI_PROJECT.md` (Indonesian).
-- Latest schema: v8 (`database/db_sales_retail.sql`), migrations `v2`–`v8`.
+- Latest schema: v9 (`database/db_sales_retail.sql`), migrations `v2`–`v9`.

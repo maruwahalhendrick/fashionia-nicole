@@ -7,11 +7,31 @@ $sizeDeals = $data['size_deals'] ?? [];
 $colorOptions = $data['color_options'] ?? [];
 $sizePrices = $data['size_prices'] ?? [];
 $similarProducts = $data['similar_products'] ?? [];
-$firstSize = $sizePrices !== [] ? (string) array_key_first($sizePrices) : '';
-$initialDeal = $sizeDeals[$firstSize] ?? ($sizeDeals[''] ?? ['original' => 0, 'final' => 0, 'promotion_name' => '']);
+$hasVariants = $sizePrices !== [];
+$variantStocks = [];
+foreach ($sizeDeals as $sizeKey => $sizeDealRow) {
+    if ((string) $sizeKey !== '') {
+        $variantStocks[(string) $sizeKey] = (int) ($sizeDealRow['stock'] ?? 0);
+    }
+}
+$firstSize = '';
+if ($hasVariants) {
+    foreach ($variantStocks as $sizeKey => $sizeStock) {
+        if ($sizeStock > 0) {
+            $firstSize = (string) $sizeKey;
+            break;
+        }
+    }
+    if ($firstSize === '') {
+        $firstSize = (string) array_key_first($sizeDeals);
+    }
+}
+$initialDeal = $sizeDeals[$firstSize] ?? ($sizeDeals[''] ?? ['original' => 0, 'final' => 0, 'promotion_name' => '', 'stock' => 0]);
 $hasDiscount = $initialDeal['final'] < $initialDeal['original'];
 $firstColor = $colorOptions !== [] ? (string) $colorOptions[0] : '';
-$stock = $product ? (int) $product['stock'] : 0;
+$selectedStock = $hasVariants ? (int) ($variantStocks[$firstSize] ?? 0) : ($product ? (int) $product['stock'] : 0);
+$totalStock = $hasVariants ? array_sum($variantStocks) : $selectedStock;
+$inStock = $totalStock > 0;
 $categoryKey = strtolower(trim((string) ($product['category_name'] ?? '')));
 $sizeChartType = in_array($categoryKey, ['bags', 'accessories'], true)
     ? 'onesize'
@@ -66,17 +86,20 @@ $shareMessage = $product ? t('catalog.share_query', [
       </div>
 
       <p class="product-description"><?= e($product['description'] ?? '') ?></p>
-      <p class="product-stock">
-        <?php if ($stock <= 0): ?>
+      <p class="product-stock" data-stock-display
+         data-label-available="<?= e(t('catalog.stock_available')) ?>"
+         data-label-low="<?= e(t('catalog.low_stock_left', [':count' => '{count}'])) ?>"
+         data-label-out="<?= e(t('catalog.out_of_stock')) ?>">
+        <?php if (!$inStock || $selectedStock <= 0): ?>
           <span class="badge badge-out"><?= e(t('catalog.out_of_stock')) ?></span>
-        <?php elseif ($stock <= 5): ?>
-          <strong class="low-stock-label"><?= e(t('catalog.low_stock_left', [':count' => $stock])) ?></strong>
+        <?php elseif ($selectedStock <= 5): ?>
+          <strong class="low-stock-label"><?= e(t('catalog.low_stock_left', [':count' => $selectedStock])) ?></strong>
         <?php else: ?>
-          <?= e(t('catalog.stock_available')) ?> <strong><?= $stock ?></strong>
+          <?= e(t('catalog.stock_available')) ?> <strong><?= $selectedStock ?></strong>
         <?php endif; ?>
       </p>
 
-      <?php if ($stock > 0): ?>
+      <?php if ($inStock): ?>
         <form id="add_to_cart_form" action="add_to_cart.php" method="POST"
               data-wa-number="<?= e(preg_replace('/\D+/', '', whatsapp_number()) ?? '') ?>"
               data-wa-name="<?= e((string) $product['product_name']) ?>"
@@ -92,12 +115,15 @@ $shareMessage = $product ? t('catalog.share_query', [
               </div>
               <div class="variant-options">
                 <?php foreach ($sizeDeals as $size => $deal): ?>
-                  <label class="variant-pill">
+                  <?php $dealStock = (int) ($deal['stock'] ?? 0); ?>
+                  <label class="variant-pill<?= $dealStock <= 0 ? ' is-out-of-stock' : '' ?>">
                     <input type="radio" name="selected_size" value="<?= e((string) $size) ?>"
                            data-original="<?= e((string) $deal['original']) ?>"
                            data-final="<?= e((string) $deal['final']) ?>"
+                           data-stock="<?= $dealStock ?>"
                            data-promo="<?= e($deal['promotion_name']) ?>"
-                           <?= (string) $size === $firstSize ? 'checked' : '' ?> required>
+                           <?= (string) $size === $firstSize && $dealStock > 0 ? 'checked' : '' ?>
+                           <?= $dealStock <= 0 ? 'disabled' : '' ?> required>
                     <span><?= e((string) $size) ?> · <?= format_rupiah($deal['final']) ?></span>
                   </label>
                 <?php endforeach; ?>
@@ -121,7 +147,7 @@ $shareMessage = $product ? t('catalog.share_query', [
           <?php endif; ?>
 
           <div class="product-buy-row">
-            <input type="number" name="quantity" value="1" min="1" max="<?= (int) $product['stock'] ?>" required
+            <input type="number" name="quantity" value="1" min="1" max="<?= $selectedStock ?>" required
                    class="qty-input" aria-label="<?= e(t('cart.quantity')) ?>">
             <button type="submit" class="btn add-to-cart-btn"><?= e(t('catalog.add_to_cart')) ?></button>
           </div>
@@ -198,7 +224,7 @@ $shareMessage = $product ? t('catalog.share_query', [
     </section>
   <?php endif; ?>
 
-  <?php if ($stock > 0): ?>
+  <?php if ($inStock): ?>
     <div class="pdp-sticky-bar">
       <button type="submit" form="add_to_cart_form" class="btn"><?= e(t('catalog.add_to_cart')) ?></button>
     </div>

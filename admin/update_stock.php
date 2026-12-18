@@ -23,6 +23,18 @@ if ($productId <= 0 || !is_numeric($rawStock) || (int) $rawStock < 0 || (string)
 
 $stock = (int) $rawStock;
 
+$vStmt = mysqli_prepare($conn, 'SELECT COUNT(*) AS cnt FROM product_variants WHERE product_id = ?');
+mysqli_stmt_bind_param($vStmt, 'i', $productId);
+mysqli_stmt_execute($vStmt);
+$vRes = mysqli_stmt_get_result($vStmt);
+$vRow = $vRes ? mysqli_fetch_assoc($vRes) : null;
+mysqli_stmt_close($vStmt);
+if ((int) ($vRow['cnt'] ?? 0) > 0) {
+    set_flash('error', t('flash.stock.variant_blocked'));
+    header('Location: inventory.php');
+    exit();
+}
+
 $stmt = mysqli_prepare($conn, 'UPDATE products SET stock = ? WHERE product_id = ?');
 mysqli_stmt_bind_param($stmt, 'ii', $stock, $productId);
 mysqli_stmt_execute($stmt);

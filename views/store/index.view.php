@@ -149,12 +149,6 @@ $sortOptions = [
           <input type="hidden" name="<?= e($key) ?>" value="<?= e((string) $value) ?>">
         <?php endif; ?>
       <?php endforeach; ?>
-      <?php if ($activeCategory > 0): ?>
-        <input type="hidden" name="category" value="<?= $activeCategory ?>">
-      <?php endif; ?>
-      <?php if ($search !== ''): ?>
-        <input type="hidden" name="search" value="<?= e($search) ?>">
-      <?php endif; ?>
       <div class="catalog-filter-field">
         <label for="filter_size"><?= e(t('catalog.filter_size')) ?></label>
         <select id="filter_size" name="size">

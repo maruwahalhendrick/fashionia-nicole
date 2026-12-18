@@ -54,14 +54,15 @@ fashionia-nicole/
 ├── config/                                   # Koneksi database & konfigurasi app
 ├── includes/                                 # Bootstrap, auth, CSRF, flash, i18n, helper
 ├── database/
-│   ├── db_sales_retail.sql                   # Dump lengkap database (versi v8)
+│   ├── db_sales_retail.sql                   # Dump lengkap database (versi v9)
 │   ├── migration_v2.sql                      # Migrasi varian ukuran & warna
 │   ├── migration_v3.sql                      # Migrasi harga per ukuran
 │   ├── migration_v4.sql                      # Promosi per produk & galeri demo
 │   ├── migration_v5.sql                      # 20 produk baru + galeri + promo
 │   ├── migration_v6.sql                      # Konversi label ukuran natural (One Size, Medium, 38–42)
 │   ├── migration_v7.sql                      # Ongkir statis, resi/kurir, bukti bayar, log status pesanan
-│   └── migration_v8.sql                      # Deskripsi produk/promo/voucher Bahasa Inggris + catatan log status
+│   ├── migration_v8.sql                      # Deskripsi produk/promo/voucher Bahasa Inggris + catatan log status
+│   └── migration_v9.sql                      # Stok per ukuran varian (product_variants.stock)
 ├── docs/                                     # PDF user guide
 ├── img/                                      # Gambar produk, logo, banner
 ├── tools/
@@ -92,9 +93,9 @@ Nama database default: `db_sales_retail`.
 | Tabel | Fungsi |
 |---|---|
 | `categories` | Kategori produk: Women, Men, Shoes, Bags, Accessories |
-| `products` | Data produk: nama, deskripsi, harga, HPP, stok, gambar utama |
+| `products` | Data produk: nama, deskripsi, harga, HPP, total stok (jumlah stok ukuran), gambar utama |
 | `product_images` | Gambar galeri tambahan per produk |
-| `product_variants` | Harga per label ukuran (bebas, mis. S–XL, 38–42, One Size, Medium) |
+| `product_variants` | Harga dan stok per label ukuran (bebas, mis. S–XL, 38–42, One Size, Medium) |
 | `product_colors` | Pilihan warna per produk |
 | `promotions` | Promosi diskon, bisa untuk produk tertentu atau semua produk |
 | `vouchers` | Kode voucher dengan tipe persentase atau potongan tetap |
@@ -181,8 +182,9 @@ Untuk pakaian dan sepatu, harga per ukuran naik Rp 10.000 dari ukuran terkecil. 
   5. `database/migration_v6.sql` (hanya untuk database yang sudah pernah menjalankan v5 versi lama)
   6. `database/migration_v7.sql` (ongkir statis, resi/kurir, bukti bayar, log status pesanan)
   7. `database/migration_v8.sql` (deskripsi produk, promosi, dan voucher Bahasa Inggris; catatan log status Bahasa Inggris)
+  8. `database/migration_v9.sql` (stok per ukuran di `product_variants.stock`, diisi dari `products.stock`)
 
-`migration_v5.sql` memakai `INSERT IGNORE` dan ID eksplisit, sehingga aman dijalankan ulang tanpa menggandakan data. `migration_v6.sql` mengubah kolom ukuran menjadi `varchar(20)` dan mengganti varian produk 27–35 agar memakai label natural. `migration_v7.sql` menambahkan kolom ongkir, resi/kurir, dan bukti bayar, serta tabel `order_status_logs` (riwayat status pesanan). `migration_v8.sql` menerjemahkan deskripsi data seed ke Bahasa Inggris.
+`migration_v5.sql` memakai `INSERT IGNORE` dan ID eksplisit, sehingga aman dijalankan ulang tanpa menggandakan data. `migration_v6.sql` mengubah kolom ukuran menjadi `varchar(20)` dan mengganti varian produk 27–35 agar memakai label natural. `migration_v7.sql` menambahkan kolom ongkir, resi/kurir, dan bukti bayar, serta tabel `order_status_logs` (riwayat status pesanan). `migration_v8.sql` menerjemahkan deskripsi data seed ke Bahasa Inggris. `migration_v9.sql` menambahkan `product_variants.stock` dan membagi `products.stock` tiap produk secara merata ke varian ukurannya (sisanya ke varian pertama). `products.stock` tetap menjadi total agregat.
 
 ---
 
@@ -214,11 +216,15 @@ Untuk pakaian dan sepatu, harga per ukuran naik Rp 10.000 dari ukuran terkecil. 
 
 ### Stok
 
-- Stok produk dikurangi saat pesanan berhasil dibuat.
-- Pengurangan stok memakai kondisi `stock >= quantity` agar tidak menjadi negatif.
-- Saat customer menambah produk ke keranjang, total quantity semua varian produk yang sama tidak boleh melebihi stok.
-- Saat customer mengubah quantity di keranjang, aturan yang sama berlaku: total quantity semua varian produk yang sama tidak boleh melebihi stok.
-- Jika pesanan dibatalkan admin, stok produk dikembalikan otomatis.
+- Stok dicatat per ukuran di `product_variants.stock`. `products.stock` selalu berisi jumlah seluruh stok ukuran produk tersebut.
+- Produk tanpa varian ukuran memakai `products.stock` langsung.
+- Stok ukuran dikurangi saat pesanan berhasil dibuat. Pengurangan memakai kondisi `stock >= quantity` agar tidak negatif, lalu `products.stock` disinkronkan dari total varian.
+- Saat customer menambah produk ke keranjang, total quantity di keranjang untuk produk dan ukuran yang sama tidak boleh melebihi stok ukuran tersebut. Produk tanpa varian dicek terhadap `products.stock`.
+- Aturan per ukuran yang sama berlaku saat customer mengubah quantity di keranjang.
+- Jika pesanan dibatalkan admin, stok ukuran dan total stok produk dikembalikan otomatis.
+- Form tambah/edit produk admin menerima stok per ukuran dan menghitung ulang total stok produk. Saat edit, ukuran yang field stoknya tidak dikirim tetap memakai stok lama. Stok ukuran negatif atau bukan bilangan bulat ditolak.
+- Untuk produk bervarian ukuran, update stok langsung di halaman Inventaris ditolak dengan pesan yang jelas; halaman Inventaris menampilkan link ke halaman edit produk. Produk tanpa varian tetap bisa memakai update stok cepat.
+- Halaman detail produk memakai stok per ukuran: ukuran dengan stok 0 dinonaktifkan dan tampil dicoret, ukuran pertama yang stoknya tersedia dipilih otomatis, teks stok mengikuti ukuran terpilih, dan batas quantity mengikuti stok ukuran tersebut.
 
 ### Status pesanan dan pembayaran
 
@@ -248,7 +254,7 @@ Untuk pakaian dan sepatu, harga per ukuran naik Rp 10.000 dari ukuran terkecil. 
 - **Navigasi gender:** Semua / Wanita / Pria (`?gender=women|men`).
 - **Urutkan:** Default (per kategori), Terbaru, Harga terendah, Harga tertinggi, Terlaris.
 - **Filter drawer:** ukuran, warna, dan rentang harga, dengan chip filter aktif dan tombol reset.
-- Filter dan urutan tetap mempertahankan `category` dan `search` yang aktif.
+- Filter dan urutan tetap mempertahankan `category` dan `search` yang aktif. Form filter hanya mencetak setiap parameter hidden (termasuk `category` dan `search`) satu kali.
 - Saat sort atau filter aktif, katalog menampilkan satu grid hasil global yang sudah terurut.
 - Kartu produk menampilkan:
   - Gambar utama
@@ -272,12 +278,13 @@ Untuk pakaian dan sepatu, harga per ukuran naik Rp 10.000 dari ukuran terkecil. 
 - Produk serupa (maksimal 4 dari kategori yang sama).
 - Tombol WhatsApp dinamis mengikuti ukuran dan warna yang dipilih.
 - Salin tautan produk, wishlist, label stok menipis, sticky CTA mobile, dan panel info sticky desktop.
-- Pilihan ukuran sesuai jenis produk (S–XL untuk pakaian, 38–42 untuk sepatu, One Size/Medium untuk tas dan aksesori) dengan harga masing-masing.
+- Pilihan ukuran sesuai jenis produk (S–XL untuk pakaian, 38–42 untuk sepatu, One Size/Medium untuk tas dan aksesori) dengan harga dan stok masing-masing.
 - Pilihan warna.
 - Harga promo dan badge promosi mengikuti ukuran yang dipilih.
-- Input jumlah dengan batas maksimal stok.
+- Ukuran dengan stok 0 dinonaktifkan dan tampil dicoret; ukuran pertama yang stoknya di atas 0 dipilih otomatis.
+- Teks stok (tersedia, menipis 1–5, atau habis) dan batas maksimal quantity mengikuti ukuran yang dipilih.
 - Tombol tambah ke keranjang (wajib login untuk melanjutkan).
-- Jika stok 0, tombol tambah ke keranjang dinonaktifkan.
+- Jika semua ukuran stoknya 0, tombol tambah ke keranjang dinonaktifkan.
 
 ### 6.3 Keranjang
 
@@ -285,9 +292,9 @@ Untuk pakaian dan sepatu, harga per ukuran naik Rp 10.000 dari ukuran terkecil. 
 - Menampilkan thumbnail produk di samping nama produk.
 - Menampilkan varian ukuran dan warna.
 - Menampilkan harga asli dan harga promo bila ada.
-- Ubah quantity dengan stepper −/+ dan validasi total stok semua varian produk yang sama.
+- Ubah quantity dengan stepper −/+ dan validasi terhadap stok ukuran yang dipilih (atau stok produk bila tidak ada varian).
 - Hapus item dari keranjang.
-- Checkbox per item untuk **checkout sebagian**: hanya item yang dicentang yang masuk checkout.
+- Checkbox per item untuk **checkout sebagian**: hanya item yang dicentang yang masuk checkout. Semua item dan checkbox pilih-semua awalnya tercentang, sehingga tombol checkout aktif saat keranjang berisi item.
 - Total belanja dan total item terpilih.
 
 ### 6.4 Checkout
@@ -374,9 +381,10 @@ Admin login lewat `/admin/login.php`. Menu admin:
 - Hapus gambar galeri memakai action `delete_gallery_image`:
   - Menghapus baris `product_images` milik produk terkait
   - Menghapus file fisik jika tidak dipakai produk lain
-- Atur harga per ukuran. Saat mengedit produk, label ukuran yang sudah ada dipertahankan (mis. One Size atau Medium).
+- Atur harga dan stok per ukuran. Saat mengedit produk, label ukuran yang sudah ada dipertahankan (mis. One Size atau Medium). Jika field stok suatu ukuran tidak dikirim saat edit, stok lama dipertahankan.
+- Total stok produk dihitung otomatis dari jumlah stok per ukuran.
 - Atur pilihan warna.
-- Atur stok, harga, dan HPP dengan validasi margin minimal 5%.
+- Atur harga dasar, HPP, dan stok cadangan dengan validasi margin minimal 5%.
 
 ### 7.3 Pesanan
 
@@ -385,7 +393,7 @@ Admin login lewat `/admin/login.php`. Menu admin:
 - Ubah status pesanan, status pembayaran, kurir, dan nomor resi.
 - Pratinjau bukti bayar dan timeline log perubahan status.
 - Perubahan status tercatat di `order_status_logs`.
-- Pembatalan pesanan mengembalikan stok produk.
+- Pembatalan pesanan mengembalikan stok ukuran dan menyinkronkan total stok produk.
 
 ### 7.4 Pengiriman
 
@@ -396,8 +404,8 @@ Admin login lewat `/admin/login.php`. Menu admin:
 
 - Ringkasan stok.
 - Filter stok menipis dan stok habis.
-- Update stok cepat.
-- Stok negatif ditolak.
+- Update stok cepat untuk produk tanpa varian; stok negatif ditolak.
+- Produk bervarian ukuran menampilkan link **Edit Stok Ukuran** ke `products.php?edit=<id>` dan menolak update stok langsung dengan pesan yang jelas.
 
 ### 7.6 Penjualan & Laba
 
@@ -483,7 +491,7 @@ Admin login lewat `/admin/login.php`. Menu admin:
 - **Role check** untuk halaman customer dan admin.
 - **Upload validation** berdasarkan MIME asli dan ukuran file.
 - **Nama file upload acak** agar tidak bisa ditebak.
-- **Error PHP tidak ditampilkan** secara default; aktif hanya jika `APP_DEBUG=1`.
+- **Error PHP tidak ditampilkan** secara default; aktif hanya jika `APP_DEBUG=1`. Jika koneksi database gagal, detail error dicatat dengan `error_log()` dan pengguna melihat pesan generik, kecuali `APP_DEBUG=1` aktif.
 - **Transaksi database** untuk pembuatan pesanan, pengurangan stok, dan validasi voucher.
 - **Pembatalan pesanan** mengembalikan stok dalam transaksi.
 
@@ -502,7 +510,7 @@ Admin login lewat `/admin/login.php`. Menu admin:
 7. Buka `http://localhost/fashionia/`.
 8. Login admin lewat `http://localhost/fashionia/admin/login.php`.
 
-Untuk database yang sudah berisi data, jangan impor dump penuh. Impor file migrasi `v2` sampai `v8` secara berurutan setelah backup.
+Untuk database yang sudah berisi data, jangan impor dump penuh. Impor file migrasi `v2` sampai `v9` secara berurutan setelah backup.
 
 ---
 
@@ -514,7 +522,7 @@ Project memiliki skrip verifikasi end-to-end:
 python3 tools/verify.py
 ```
 
-Hasil yang diharapkan saat ini: **89 checks, FAILED 0**, tanpa error PHP di log server.
+Hasil yang diharapkan saat ini: **100 checks, FAILED 0**, tanpa error PHP di log server.
 
 Skrip ini:
 - Membuat database uji sementara dari `database/db_sales_retail.sql`.
@@ -522,7 +530,10 @@ Skrip ini:
 - Menguji alur guest, customer, dan admin.
 - Menguji katalog, pencarian, sorting, filter (termasuk gender, ukuran, warna, harga), jumlah terjual, galeri, keranjang, checkout, voucher, ongkir statis, pembayaran mock, bukti bayar, lacak tamu, log status, pembatalan, dan halaman admin.
 - Memastikan bahasa default antarmuka adalah Inggris dan toggle EN/ID berfungsi.
-- Menguji validasi stok lintas varian di `update_cart.php`.
+- Menguji hidden input form filter tidak duplikat.
+- Menguji checkbox keranjang mulai tercentang.
+- Menguji stok per ukuran di halaman detail produk (ukuran habis dinonaktifkan, ukuran pertama yang tersedia dipilih, batas quantity), tambah ke keranjang, ubah quantity, potong stok saat checkout, dan retur saat batal.
+- Menguji stok ukuran di create/update produk admin, stok lama dipertahankan bila field tidak dikirim, stok ukuran negatif ditolak, dan update stok langsung di Inventaris diblokir untuk produk bervarian.
 - Menguji validasi voucher di dalam transaksi.
 - Menguji hapus gambar galeri per foto.
 - Memastikan tidak ada error PHP di log server.
@@ -560,5 +571,5 @@ Di Linux, skrip memakai `tools/shim.php` sebagai lapisan kompatibilitas SQLite b
 - Repo GitHub: `https://github.com/maruwahalhendrick/fashionia-nicole`
 - Branch utama: `main`
 - Folder `docs/` hanya berisi PDF user guide.
-- Skema terbaru: v8 (`database/db_sales_retail.sql`), migrasi `v2`–`v8`.
+- Skema terbaru: v9 (`database/db_sales_retail.sql`), migrasi `v2`–`v9`.
 - Dokumentasi utama: `DOCUMENTATION.md` (Bahasa Inggris); dokumen sekunder: `DOKUMENTASI_PROJECT.md` (Bahasa Indonesia).

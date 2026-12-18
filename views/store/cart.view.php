@@ -21,7 +21,7 @@ $items = $data['items'] ?? [];
         <thead>
           <tr>
             <th class="cart-select-cell">
-              <input type="checkbox" data-cart-select-all aria-label="<?= e(t('cart.select_all')) ?>">
+              <input type="checkbox" data-cart-select-all checked aria-label="<?= e(t('cart.select_all')) ?>">
             </th>
             <th><?= e(t('common.product')) ?></th>
             <th><?= e(t('catalog.price')) ?></th>
@@ -34,7 +34,7 @@ $items = $data['items'] ?? [];
           <?php foreach ($items as $item): ?>
             <tr>
               <td class="cart-select-cell">
-                <input type="checkbox" name="cart_item_ids[]" value="<?= (int) $item['cart_item_id'] ?>" form="checkout_form"
+                <input type="checkbox" name="cart_item_ids[]" value="<?= (int) $item['cart_item_id'] ?>" form="checkout_form" checked
                        data-cart-select data-line-total="<?= e((string) $item['line_total']) ?>"
                        aria-label="<?= e(t('cart.select_item', [':product' => $item['product_name']])) ?>">
               </td>

@@ -9,7 +9,8 @@ if (!in_array($filter, ['all', 'low', 'out'], true)) {
 }
 $search = trim((string) ($_GET['search'] ?? ''));
 
-$sql = 'SELECT p.*, c.category_name
+$sql = 'SELECT p.*, c.category_name,
+               EXISTS(SELECT 1 FROM product_variants pv WHERE pv.product_id = p.product_id) AS has_variants
         FROM products p
         LEFT JOIN categories c ON p.category_id = c.category_id
         WHERE 1=1';

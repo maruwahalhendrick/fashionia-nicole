@@ -102,7 +102,9 @@ $iStmt = mysqli_prepare(
     $conn,
     "SELECT ci.cart_item_id, ci.product_id, ci.quantity, ci.selected_size, ci.selected_color,
             p.product_name, p.price, p.cost_price, p.stock,
-            (SELECT pv.price FROM product_variants pv WHERE pv.product_id = ci.product_id AND pv.size = ci.selected_size) AS variant_price
+            (SELECT pv.price FROM product_variants pv WHERE pv.product_id = ci.product_id AND pv.size = ci.selected_size) AS variant_price,
+            (SELECT pv.stock FROM product_variants pv WHERE pv.product_id = ci.product_id AND pv.size = ci.selected_size LIMIT 1) AS variant_stock,
+            (SELECT COUNT(*) FROM product_variants pv WHERE pv.product_id = ci.product_id) AS variant_count
      FROM cart_items ci
      JOIN products p ON ci.product_id = p.product_id
      WHERE ci.cart_id = ? AND ci.cart_item_id IN ($idPlaceholders)"
@@ -118,7 +120,8 @@ $items = [];
 $orderedCartIds = [];
 $subtotal = 0.0;
 while ($iRes && ($row = mysqli_fetch_assoc($iRes))) {
-    if ((int) $row['quantity'] > (int) $row['stock']) {
+    $availableStock = (int) $row['variant_count'] > 0 ? (int) ($row['variant_stock'] ?? 0) : (int) $row['stock'];
+    if ((int) $row['quantity'] > $availableStock) {
         mysqli_stmt_close($iStmt);
         set_flash('error', t('flash.checkout.stock_insufficient', [':product' => $row['product_name']]));
         header('Location: cart.php');
@@ -194,6 +197,14 @@ try {
         $conn,
         'UPDATE products SET stock = stock - ? WHERE product_id = ? AND stock >= ?'
     );
+    $variantLookupStmt = mysqli_prepare(
+        $conn,
+        'SELECT variant_id FROM product_variants WHERE product_id = ? AND size = ? LIMIT 1'
+    );
+    $variantStockStmt = mysqli_prepare(
+        $conn,
+        'UPDATE product_variants SET stock = stock - ? WHERE product_id = ? AND size = ? AND stock >= ?'
+    );
 
     foreach ($items as $item) {
         $prodId = (int) $item['product_id'];
@@ -209,14 +220,33 @@ try {
             throw new RuntimeException(t('error.item_save'));
         }
 
-        mysqli_stmt_bind_param($stockStmt, 'iii', $qty, $prodId, $qty);
-        if (!mysqli_stmt_execute($stockStmt) || mysqli_stmt_affected_rows($stockStmt) !== 1) {
-            throw new RuntimeException(t('error.stock_insufficient', [':product' => $prodName]));
+        $sizeLabel = trim((string) ($size ?? ''));
+        $hasVariant = false;
+        if ($sizeLabel !== '') {
+            mysqli_stmt_bind_param($variantLookupStmt, 'is', $prodId, $sizeLabel);
+            mysqli_stmt_execute($variantLookupStmt);
+            $vLookupRes = mysqli_stmt_get_result($variantLookupStmt);
+            $hasVariant = $vLookupRes && mysqli_fetch_assoc($vLookupRes) !== null;
+        }
+
+        if ($hasVariant) {
+            mysqli_stmt_bind_param($variantStockStmt, 'iisi', $qty, $prodId, $sizeLabel, $qty);
+            if (!mysqli_stmt_execute($variantStockStmt) || mysqli_stmt_affected_rows($variantStockStmt) !== 1) {
+                throw new RuntimeException(t('error.stock_insufficient', [':product' => $prodName]));
+            }
+            sync_product_total_stock($conn, $prodId);
+        } else {
+            mysqli_stmt_bind_param($stockStmt, 'iii', $qty, $prodId, $qty);
+            if (!mysqli_stmt_execute($stockStmt) || mysqli_stmt_affected_rows($stockStmt) !== 1) {
+                throw new RuntimeException(t('error.stock_insufficient', [':product' => $prodName]));
+            }
         }
     }
 
     mysqli_stmt_close($itemStmt);
     mysqli_stmt_close($stockStmt);
+    mysqli_stmt_close($variantLookupStmt);
+    mysqli_stmt_close($variantStockStmt);
 
     // 5. Save simulated payment status
     $isPrepaid = in_array($paymentMethod, ['Bank Transfer', 'E-Wallet'], true);

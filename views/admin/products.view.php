@@ -42,6 +42,7 @@ ob_start();
       <div>
         <label><?= e(t('common.stock')) ?></label>
         <input type="number" name="stock" min="0" value="<?= e((string) ($editing['stock'] ?? '0')) ?>" required>
+        <small style="display:block;color:var(--text-muted);margin-top:4px;"><?= e(t('admin.products.stock_hint')) ?></small>
       </div>
       <div>
         <label><?= e(t('admin.products.image')) ?></label>
@@ -81,11 +82,16 @@ ob_start();
         <?php $variantLabels = array_keys($editingVariants); ?>
         <?php if ($variantLabels === []) { $variantLabels = ['S', 'M', 'L', 'XL']; } ?>
         <?php foreach ($variantLabels as $size): ?>
+          <?php $variantRow = $editingVariants[$size] ?? null; ?>
+          <?php $variantPrice = is_array($variantRow) ? ($variantRow['price'] ?? '') : ($variantRow ?? ($editing['price'] ?? '')); ?>
+          <?php $variantStock = is_array($variantRow) ? (int) ($variantRow['stock'] ?? 0) : 0; ?>
           <div>
             <label><?= e(t('admin.products.size_price', [':size' => $size])) ?></label>
             <input type="number" name="variant_price[<?= e($size) ?>]" min="0" step="100"
-                   value="<?= e((string) ($editingVariants[$size] ?? ($editing['price'] ?? ''))) ?>"
+                   value="<?= e((string) $variantPrice) ?>"
                    placeholder="<?= e((string) ($editing['price'] ?? '')) ?>">
+            <label style="margin-top:6px;"><?= e(t('admin.products.size_stock', [':size' => $size])) ?></label>
+            <input type="number" name="variant_stock[<?= e($size) ?>]" min="0" step="1" value="<?= $variantStock ?>" required>
           </div>
         <?php endforeach; ?>
       </div>

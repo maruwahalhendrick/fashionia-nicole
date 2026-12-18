@@ -37,12 +37,16 @@ ob_start();
             <td><?= e($prod['category_name'] ? category_label((string) $prod['category_name']) : '-') ?></td>
             <td><?= (int) $prod['stock'] ?></td>
             <td>
-              <form method="POST" action="update_stock.php" style="display:flex;gap:8px;max-width:220px;">
-                <?= csrf_field() ?>
-                <input type="hidden" name="product_id" value="<?= (int) $prod['product_id'] ?>">
-                <input type="number" name="stock" min="0" value="<?= (int) $prod['stock'] ?>" required>
-                <button type="submit" class="btn"><?= e(t('common.save')) ?></button>
-              </form>
+              <?php if (!empty($prod['has_variants'])): ?>
+                <a class="btn btn-secondary" href="products.php?edit=<?= (int) $prod['product_id'] ?>"><?= e(t('admin.inventory.edit_variants')) ?></a>
+              <?php else: ?>
+                <form method="POST" action="update_stock.php" style="display:flex;gap:8px;max-width:220px;">
+                  <?= csrf_field() ?>
+                  <input type="hidden" name="product_id" value="<?= (int) $prod['product_id'] ?>">
+                  <input type="number" name="stock" min="0" value="<?= (int) $prod['stock'] ?>" required>
+                  <button type="submit" class="btn"><?= e(t('common.save')) ?></button>
+                </form>
+              <?php endif; ?>
             </td>
           </tr>
         <?php endforeach; ?>
