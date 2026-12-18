@@ -6,7 +6,7 @@ $userId = (int) $_SESSION['user_id'];
 
 $sql = 'SELECT o.order_id, o.order_number, o.voucher_code, o.discount_amount, o.shipping_method, o.shipping_cost, o.tracking_number, o.courier, o.total_amount, o.order_status, o.created_at,
                p.payment_method, p.payment_status, p.proof_image,
-               oi.order_item_id, oi.product_name, oi.quantity, oi.price, oi.selected_size, oi.selected_color
+               oi.order_item_id, oi.product_id, oi.product_name, oi.quantity, oi.price, oi.selected_size, oi.selected_color
         FROM orders o
         LEFT JOIN payments p ON o.order_id = p.order_id
         LEFT JOIN order_items oi ON o.order_id = oi.order_id
@@ -41,6 +41,7 @@ while ($res && ($row = mysqli_fetch_assoc($res))) {
     }
     if ($row['order_item_id'] !== null) {
         $orders[$id]['items'][] = [
+            'product_id' => (int) $row['product_id'],
             'product_name' => $row['product_name'],
             'quantity' => (int) $row['quantity'],
             'price' => (float) $row['price'],

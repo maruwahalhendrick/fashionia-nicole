@@ -79,6 +79,7 @@ $sortOptions = [
 ];
 ?>
 
+<?php if ($activeCategory === 0 && !$isFiltered): ?>
 <section class="card store-hero">
   <div>
     <p class="eyebrow"><?= e(t('catalog.hero_eyebrow')) ?></p>
@@ -86,20 +87,8 @@ $sortOptions = [
     <p><?= e(t('catalog.hero_subtitle')) ?></p>
     <a class="btn" href="#koleksi"><?= e(t('catalog.explore')) ?> <span aria-hidden="true">→</span></a>
   </div>
-  <div class="store-hero-mark"><img src="img/logo-fashionia.svg" alt=""></div>
 </section>
-
-<nav class="category-tabs" aria-label="<?= e(t('catalog.category_nav_aria')) ?>">
-  <a class="category-tab <?= $activeCategory === 0 ? 'active' : '' ?>"
-     href="<?= e($urlWith(['category' => null, 'gender' => null])) ?>"><?= e(t('catalog.all_products')) ?></a>
-  <?php foreach (($data['categories'] ?? []) as $cat): ?>
-    <?php $cid = (int) $cat['category_id']; ?>
-    <a class="category-tab <?= $activeCategory === $cid && $gender === '' ? 'active' : '' ?>"
-       href="<?= e($urlWith(['category' => $cid, 'gender' => null])) ?>">
-      <?= e(category_label((string) $cat['category_name'])) ?>
-    </a>
-  <?php endforeach; ?>
-</nav>
+<?php endif; ?>
 
 <div class="catalog-toolbar">
   <div class="catalog-toolbar-info">
@@ -210,15 +199,21 @@ $sortOptions = [
               <p class="eyebrow"><?= e(t('catalog.category_eyebrow')) ?></p>
               <h2><?= e(category_label((string) $section['category_name'])) ?></h2>
             </div>
+            <?php
+              $sectionTotal = count($section['products']);
+              $visibleProducts = ($activeCategory === 0 && $sectionTotal > 4)
+                  ? array_slice($section['products'], 0, 4)
+                  : $section['products'];
+            ?>
             <div class="category-section-meta">
-              <span><?= e(t('catalog.product_count', [':count' => count($section['products'])])) ?></span>
-              <?php if ($activeCategory === 0): ?>
+              <span><?= e(t('catalog.product_count', [':count' => $sectionTotal])) ?></span>
+              <?php if ($activeCategory === 0 && $sectionTotal > 4): ?>
                 <a href="<?= e($urlWith(['category' => (int) $section['category_id'], 'gender' => null])) ?>"><?= e(t('catalog.view_category')) ?> <span aria-hidden="true">→</span></a>
               <?php endif; ?>
             </div>
           </div>
           <div class="product-grid">
-            <?php foreach ($section['products'] as $product): ?>
+            <?php foreach ($visibleProducts as $product): ?>
               <?php require APP_ROOT . '/views/store/_product_card.view.php'; ?>
             <?php endforeach; ?>
           </div>

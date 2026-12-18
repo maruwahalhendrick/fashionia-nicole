@@ -37,6 +37,7 @@ $flashes = $data['flashes'] ?? get_flashes();
             <div class="account-dropdown">
               <a href="wishlist.php"><?= e(t('nav.wishlist')) ?></a>
               <a href="my_orders.php"><?= e(t('nav.my_orders')) ?></a>
+              <a href="reviews.php"><?= e(t('nav.my_reviews')) ?></a>
               <a href="track_order.php"><?= e(t('nav.track_order')) ?></a>
               <a href="logout.php"><?= e(t('nav.logout')) ?></a>
             </div>
@@ -51,11 +52,21 @@ $flashes = $data['flashes'] ?? get_flashes();
     <?php endif; ?>
   </div>
   <?php if (!$isAdmin): ?>
-    <?php $genderActive = strtolower(trim((string) ($data['filters']['gender'] ?? ''))); ?>
-    <nav class="gender-nav" aria-label="<?= e(t('gender.nav_aria')) ?>">
-      <a class="<?= $genderActive === '' ? 'active' : '' ?>" href="index.php"><?= e(t('gender.all')) ?></a>
-      <a class="<?= $genderActive === 'women' ? 'active' : '' ?>" href="index.php?gender=women"><?= e(t('gender.women')) ?></a>
-      <a class="<?= $genderActive === 'men' ? 'active' : '' ?>" href="index.php?gender=men"><?= e(t('gender.men')) ?></a>
+    <?php
+      $headerCategories = $data['categories'] ?? (isset($conn) ? get_store_categories($conn) : []);
+      $activeHeaderCat = (int) ($data['filters']['category'] ?? 0);
+      $genderActive = strtolower(trim((string) ($data['filters']['gender'] ?? '')));
+    ?>
+    <nav class="gender-nav" aria-label="<?= e(t('catalog.category_nav_aria')) ?>">
+      <a class="<?= ($activeHeaderCat === 0 && $genderActive === '') ? 'active' : '' ?>" href="index.php"><?= e(t('catalog.all_products')) ?></a>
+      <?php foreach ($headerCategories as $hCat): ?>
+        <?php
+          $hCid = (int) $hCat['category_id'];
+          $hNameLow = strtolower(trim((string) $hCat['category_name']));
+          $isCatActive = $activeHeaderCat === $hCid || ($genderActive !== '' && $genderActive === $hNameLow);
+        ?>
+        <a class="<?= $isCatActive ? 'active' : '' ?>" href="index.php?category=<?= $hCid ?>"><?= e(category_label((string) $hCat['category_name'])) ?></a>
+      <?php endforeach; ?>
     </nav>
   <?php endif; ?>
 </header>

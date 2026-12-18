@@ -37,7 +37,7 @@ $orders = $data['orders'] ?? [];
               </small>
             <?php endif; ?>
           </span>
-          <span><?= format_rupiah($item['price']) ?></span>
+          <span style="display:flex;align-items:center;gap:10px;"><?php if (($order['order_status'] ?? '') !== 'Cancelled' && !empty($item['product_id'])): ?><a class="link-btn" href="product_details.php?id=<?= (int) $item['product_id'] ?>#reviews"><?= e(t('reviews.write_cta')) ?></a><?php endif; ?><?= format_rupiah($item['price']) ?></span>
         </div>
       <?php endforeach; ?>
 

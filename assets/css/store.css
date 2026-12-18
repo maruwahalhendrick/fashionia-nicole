@@ -459,3 +459,46 @@ body.filter-open { overflow:hidden; }
   .product-info { position:static; }
   .proof-form { flex-direction:column; align-items:stretch; }
 }
+
+/* v12: Compact homepage hero, 1:1 catalog cards, shipping cards, reviews + fit score, PDP lightbox */
+.store-hero { grid-template-columns:1fr; min-height:0; padding:26px 32px; margin-bottom:20px; }
+.store-hero h1 { font-size:clamp(26px,3.2vw,40px); margin-bottom:8px; }
+.store-hero .btn { margin-top:14px; }
+.product-media img { width:100%; aspect-ratio:1/1; height:auto; object-fit:cover; display:block; }
+.product-gallery-main[data-lightbox-open] { cursor:zoom-in; }
+
+.shipping-card-label { display:flex; flex-direction:column; gap:3px; width:100%; text-align:left; }
+.shipping-card-head { display:flex; justify-content:space-between; align-items:center; gap:8px; width:100%; }
+.shipping-card-cost { font-weight:700; color:var(--brand-primary); font-size:13px; }
+.shipping-card-sub { font-size:12px; color:var(--text); }
+.shipping-card-eta { font-size:11px; color:var(--text-muted); }
+
+.reviews-section { margin-top:24px; padding:24px; }
+.reviews-head { display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:12px; margin-bottom:16px; }
+.reviews-avg { display:flex; align-items:center; gap:8px; font-size:18px; }
+.review-stars { color:#c98a1b; letter-spacing:1px; }
+.fit-score-box { padding:14px 16px; border:1px solid #eadfe3; border-radius:10px; background:#fcf9fa; margin-bottom:18px; }
+.fit-score-title { font-size:13px; font-weight:700; margin-bottom:10px; }
+.fit-score-bars { display:grid; gap:8px; max-width:460px; }
+.fit-score-row { display:grid; grid-template-columns:110px 1fr 42px; align-items:center; gap:10px; font-size:13px; }
+.fit-score-track { height:8px; background:#eee3e7; border-radius:999px; overflow:hidden; }
+.fit-score-fill { height:100%; background:var(--brand-primary); border-radius:999px; }
+.review-form { padding:16px; border:1px solid #eadfe3; border-radius:10px; margin-bottom:18px; display:grid; gap:12px; }
+.review-form-row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.review-list { display:grid; gap:12px; }
+.review-item, .review-card { padding:14px 16px; border:1px solid #eee5e9; border-radius:10px; background:#fff; }
+.review-card-head { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px; }
+.review-product-link { display:flex; align-items:center; gap:12px; text-decoration:none; color:inherit; }
+.review-comment { margin:6px 0; line-height:1.5; }
+.review-pending-list { display:grid; gap:10px; }
+.review-pending-item { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid #f0e8eb; }
+.review-pending-item:last-child { border-bottom:0; }
+
+.lightbox-dialog { max-width:min(92vw,960px); max-height:92vh; padding:12px; border:0; border-radius:12px; background:#141012; overflow:hidden; position:relative; margin:auto; }
+.lightbox-dialog::backdrop { background:rgba(15,10,13,.82); }
+.lightbox-img { display:block; max-width:100%; max-height:84vh; width:auto; height:auto; margin:0 auto; border-radius:6px; }
+.lightbox-close { position:absolute; top:10px; right:10px; width:36px; height:36px; border:0; border-radius:50%; background:rgba(255,255,255,.92); color:#111; font-size:22px; line-height:1; cursor:pointer; }
+.lightbox-nav { position:absolute; top:50%; transform:translateY(-50%); width:40px; height:40px; border:0; border-radius:50%; background:rgba(255,255,255,.9); color:#111; font-size:24px; cursor:pointer; }
+.lightbox-prev { left:12px; }
+.lightbox-next { right:12px; }
+@media (max-width:640px) { .review-form-row { grid-template-columns:1fr; } }

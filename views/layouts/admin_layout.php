@@ -20,6 +20,7 @@ $navItems = [
     'sales_profit' => ['label' => t('admin.nav.sales_profit'), 'href' => 'sales_profit.php'],
     'marketing' => ['label' => t('admin.nav.marketing'), 'href' => 'marketing.php'],
     'customers' => ['label' => t('admin.nav.customers'), 'href' => 'customers.php'],
+    'reviews' => ['label' => t('admin.nav.reviews'), 'href' => 'reviews.php'],
 ];
 ?>
 <!DOCTYPE html>

@@ -302,3 +302,103 @@ function get_product_color_thumbnail($conn, int $productId, ?string $colorName, 
     }
     return $fallbackImage;
 }
+
+/**
+ * All storefront categories ordered by category_id.
+ *
+ * @return array<int, array{category_id: int, category_name: string}>
+ */
+function get_store_categories($conn): array
+{
+    $categories = [];
+    $res = mysqli_query($conn, 'SELECT category_id, category_name FROM categories ORDER BY category_id ASC');
+    while ($res && ($row = mysqli_fetch_assoc($res))) {
+        $categories[] = [
+            'category_id' => (int) $row['category_id'],
+            'category_name' => (string) $row['category_name'],
+        ];
+    }
+    return $categories;
+}
+
+/**
+ * Customer reviews + aggregated rating & fit score distribution for a product.
+ *
+ * @return array{reviews: array<int, array<string, mixed>>, count: int, avg_rating: float, fit: array{small: int, true: int, large: int}}
+ */
+function get_product_reviews($conn, int $productId): array
+{
+    $reviews = [];
+    $fitCounts = ['small' => 0, 'true' => 0, 'large' => 0];
+    $ratingSum = 0;
+
+    $stmt = mysqli_prepare(
+        $conn,
+        'SELECT r.review_id, r.product_id, r.user_id, r.rating, r.fit_score, r.comment, r.created_at,
+                u.full_name
+         FROM product_reviews r
+         JOIN users u ON r.user_id = u.user_id
+         WHERE r.product_id = ?
+         ORDER BY r.created_at DESC, r.review_id DESC'
+    );
+    if ($stmt) {
+        mysqli_stmt_bind_param($stmt, 'i', $productId);
+        mysqli_stmt_execute($stmt);
+        $res = mysqli_stmt_get_result($stmt);
+        while ($res && ($row = mysqli_fetch_assoc($res))) {
+            $rating = max(1, min(5, (int) ($row['rating'] ?? 5)));
+            $fit = (string) ($row['fit_score'] ?? 'true');
+            if (!isset($fitCounts[$fit])) {
+                $fit = 'true';
+            }
+            $ratingSum += $rating;
+            $fitCounts[$fit]++;
+            $row['rating'] = $rating;
+            $row['fit_score'] = $fit;
+            $reviews[] = $row;
+        }
+        mysqli_stmt_close($stmt);
+    }
+
+    $count = count($reviews);
+    $avgRating = $count > 0 ? round($ratingSum / $count, 1) : 0.0;
+    $fitPct = [
+        'small' => $count > 0 ? (int) round(($fitCounts['small'] / $count) * 100) : 0,
+        'true' => $count > 0 ? (int) round(($fitCounts['true'] / $count) * 100) : 0,
+        'large' => $count > 0 ? (int) round(($fitCounts['large'] / $count) * 100) : 0,
+    ];
+
+    return [
+        'reviews' => $reviews,
+        'count' => $count,
+        'avg_rating' => $avgRating,
+        'fit' => $fitPct,
+    ];
+}
+
+/**
+ * Whether a customer has a non-cancelled order containing the given product.
+ */
+function user_has_purchased_product($conn, int $userId, int $productId): bool
+{
+    if ($userId <= 0 || $productId <= 0) {
+        return false;
+    }
+    $stmt = mysqli_prepare(
+        $conn,
+        'SELECT 1
+         FROM orders o
+         JOIN order_items oi ON o.order_id = oi.order_id
+         WHERE o.user_id = ? AND oi.product_id = ? AND o.order_status <> \'Cancelled\'
+         LIMIT 1'
+    );
+    if (!$stmt) {
+        return false;
+    }
+    mysqli_stmt_bind_param($stmt, 'ii', $userId, $productId);
+    mysqli_stmt_execute($stmt);
+    $res = mysqli_stmt_get_result($stmt);
+    $found = (bool) ($res && mysqli_fetch_assoc($res));
+    mysqli_stmt_close($stmt);
+    return $found;
+}

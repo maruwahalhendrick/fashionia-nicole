@@ -763,6 +763,32 @@ INSERT INTO `users` (`user_id`, `full_name`, `email`, `password`, `phone`, `role
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `product_reviews`
+--
+
+CREATE TABLE `product_reviews` (
+  `review_id` int(11) NOT NULL,
+  `product_id` int(11) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `rating` tinyint(1) NOT NULL,
+  `fit_score` enum('small','true','large') NOT NULL DEFAULT 'true',
+  `comment` text NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Dumping data for table `product_reviews`
+--
+
+INSERT INTO `product_reviews` (`review_id`, `product_id`, `user_id`, `rating`, `fit_score`, `comment`, `created_at`) VALUES
+(1, 1, 2, 5, 'true', 'Soft fabric and clean stitching. Size M fits comfortably without feeling tight.', '2026-12-16 10:15:00'),
+(2, 16, 2, 5, 'true', 'The floral print looks even nicer in person and the midi length is just right.', '2026-12-17 11:30:00'),
+(3, 16, 3, 4, 'small', 'Lovely silhouette, though the waist runs slightly snug—consider sizing up if between sizes.', '2026-12-17 14:20:00'),
+(4, 22, 3, 5, 'true', 'Breathable cotton oxford shirt that holds its collar shape well for office wear.', '2026-12-17 16:45:00');
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `wishlists`
 --
 
@@ -875,6 +901,11 @@ ALTER TABLE `vouchers`
   ADD PRIMARY KEY (`voucher_id`),
   ADD UNIQUE KEY `voucher_code` (`voucher_code`);
 
+ALTER TABLE `product_reviews`
+  ADD PRIMARY KEY (`review_id`),
+  ADD UNIQUE KEY `uq_review_user_product` (`user_id`,`product_id`),
+  ADD KEY `idx_reviews_product` (`product_id`);
+
 ALTER TABLE `wishlists`
   ADD PRIMARY KEY (`wishlist_id`),
   ADD UNIQUE KEY `uq_wishlist_user_product` (`user_id`,`product_id`),
@@ -932,6 +963,9 @@ ALTER TABLE `users`
 ALTER TABLE `vouchers`
   MODIFY `voucher_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
 
+ALTER TABLE `product_reviews`
+  MODIFY `review_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
+
 ALTER TABLE `wishlists`
   MODIFY `wishlist_id` int(11) NOT NULL AUTO_INCREMENT;
 
@@ -980,6 +1014,10 @@ ALTER TABLE `order_status_logs`
 
 ALTER TABLE `product_variants`
   ADD CONSTRAINT `product_variants_ibfk_1` FOREIGN KEY (`product_id`) REFERENCES `products` (`product_id`) ON DELETE CASCADE;
+
+ALTER TABLE `product_reviews`
+  ADD CONSTRAINT `product_reviews_ibfk_1` FOREIGN KEY (`product_id`) REFERENCES `products` (`product_id`) ON DELETE CASCADE,
+  ADD CONSTRAINT `product_reviews_ibfk_2` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE;
 
 ALTER TABLE `wishlists`
   ADD CONSTRAINT `wishlists_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE,

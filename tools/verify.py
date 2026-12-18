@@ -25,6 +25,7 @@ CREATE TABLE product_color_images (color_image_id INTEGER PRIMARY KEY AUTOINCREM
 CREATE TABLE users (user_id INTEGER PRIMARY KEY AUTOINCREMENT, full_name TEXT, email TEXT UNIQUE, password TEXT, phone TEXT, role TEXT DEFAULT 'customer', created_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE vouchers (voucher_id INTEGER PRIMARY KEY AUTOINCREMENT, voucher_code TEXT UNIQUE, description TEXT, discount_type TEXT, discount_value REAL, minimum_purchase REAL DEFAULT 0, start_date TEXT, end_date TEXT, usage_limit INT, status TEXT DEFAULT 'active', created_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE wishlists (wishlist_id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INT, product_id INT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(user_id, product_id));
+CREATE TABLE product_reviews (review_id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INT, user_id INT, rating INT, fit_score TEXT DEFAULT 'true', comment TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(user_id, product_id));
 """
 con = sqlite3.connect(DB); con.executescript(schema)
 sql = (REPO / "database/db_sales_retail.sql").read_text()
@@ -79,10 +80,12 @@ def check(name, cond):
 try:
     guest = client()
     s, _, h = req(guest, "/")
-    check("guest can view catalog in default English", s == 200 and "Elegant Women Outfit" in h and "All Products" in h and "Semua Produk" not in h)
+    check("guest can view catalog in default English", s == 200 and "Satin Wrap Set" in h and "All Products" in h and "Semua Produk" not in h)
+    check("homepage uses single category nav without duplicate category-tabs", 'class="gender-nav"' in h and 'class="category-tabs"' not in h)
     check("guest catalog hides wishlist button until login", 'data-wishlist-toggle' not in h and 'data-wishlist-user' not in h)
-    check("homepage shows crossed original price and discounted price", 'class="price-original"' in h and 'class="price-sale"' in h and "212.500" in h)
-    check("catalog includes 20 new products", "Floral Midi Dress" in h and "Classic Baseball Cap" in h)
+    _, _, hcat1 = req(guest, "/?category=1")
+    check("homepage shows crossed original price and discounted price", 'class="price-original"' in h and 'class="price-sale"' in h and "212.500" in hcat1)
+    check("catalog includes 20 new products and homepage previews 4 per category", "Floral Midi Dress" in hcat1 and "Classic Baseball Cap" in h and h.count('class="card product-card"') == 20)
     low = q("select product_name from products order by price asc, product_id desc limit 1")[0]["product_name"]
     high = q("select product_name from products order by price desc, product_id desc limit 1")[0]["product_name"]
     _, _, hs = req(guest, "/?sort=price_asc")
@@ -152,7 +155,7 @@ try:
     check("catalog color filter keeps matching products only", "Elegant Women Outfit" in hcolor and other_name not in hcolor)
     _, _, hpd = req(cu, "/product_details.php?id=1")
     women_names = [r["product_name"] for r in q("select product_name from products where category_id=1 and product_id<>1")]
-    check("product detail has size guide, wishlist, WA share, copy link", 'data-size-guide-dialog' in hpd and 'data-wishlist-toggle' in hpd and 'data-wa-link' in hpd and 'data-copy-link' in hpd)
+    check("product detail has size guide, wishlist, WA share, copy link, lightbox, fit score", 'data-size-guide-dialog' in hpd and 'data-wishlist-toggle' in hpd and 'data-wa-link' in hpd and 'data-copy-link' in hpd and 'data-lightbox-dialog' in hpd and 'data-fit-score-box' in hpd)
     check("product detail shows similar products", "Similar Products" in hpd and any(n in hpd for n in women_names))
     tw = tok(hpd)
     s_w1, _, _ = req(cu, "/toggle_wishlist.php", {"csrf_token": tw, "product_id": "1", "redirect": "wishlist.php"})
@@ -194,10 +197,17 @@ try:
     check("variant stock p1 S 6->4 and p2 S 6->3",
           q("select stock from product_variants where product_id=1 and size='S'")[0]["stock"] == 4
           and q("select stock from product_variants where product_id=2 and size='S'")[0]["stock"] == 3)
-    _, _, h = req(cu, "/")
+    _, _, h = req(cu, "/?category=1")
     sold1 = q("select coalesce(sum(oi.quantity),0) as c from order_items oi join orders o on oi.order_id=o.order_id where oi.product_id=1 and o.order_status <> 'Cancelled'")[0]["c"]
     sold2 = q("select coalesce(sum(oi.quantity),0) as c from order_items oi join orders o on oi.order_id=o.order_id where oi.product_id=2 and o.order_status <> 'Cancelled'")[0]["c"]
     check("catalog shows sold count from non-cancelled orders", f"{sold1} sold" in h and f"{sold2} sold" in h)
+    _, _, hrev_pdp = req(cu, "/product_details.php?id=1"); trev = tok(hrev_pdp)
+    s_rev, _, _ = req(cu, "/submit_review.php", {"csrf_token": trev, "product_id": "1", "rating": "5", "fit_score": "true", "comment": "Great QA fit and fabric"})
+    _, _, hrev_after = req(cu, "/product_details.php?id=1")
+    s_rev_pg, _, hrev_pg = req(cu, "/reviews.php")
+    check("verified buyer can submit review with fit score and view on reviews.php", s_rev == 302 and "Great QA fit and fabric" in hrev_after and s_rev_pg == 200 and "Great QA fit and fabric" in hrev_pg)
+    s_rev_unp, _, _ = req(cu, "/submit_review.php", {"csrf_token": trev, "product_id": "16", "rating": "5", "fit_score": "true", "comment": "Never bought"})
+    check("unpurchased product review is rejected", s_rev_unp == 302 and len(q("select * from product_reviews where product_id=16 and comment='Never bought'")) == 0)
     o = q("select * from orders where order_number=?", (num,))[0]
     check("promo price + voucher 10% = 87500 / total 787500", abs(o["discount_amount"] - 87500) < .01 and abs(o["total_amount"] - 787500) < .01)
     for p in (f"/order_success.php?order={num}", "/my_orders.php", f"/track_order.php?order={num}"):
@@ -400,6 +410,10 @@ try:
                                      "minimum_purchase": "1000", "start_date": "2026-12-01", "end_date": "2027-12-31", "description": "x"})
     check("voucher create via marketing", len(q("select * from vouchers where voucher_code='QA20'")) == 1)
     s, hd, _ = req(cu, "/admin/dashboard.php")
+    qa_rev = q("select review_id from product_reviews where comment='Great QA fit and fabric'")
+    _, _, har = req(ad, "/admin/reviews.php"); tar = tok(har)
+    s_adr, _, _ = req(ad, "/admin/reviews.php", {"csrf_token": tar, "action": "delete", "review_id": str(qa_rev[0]["review_id"])}) if qa_rev else (0, {}, "")
+    check("admin can moderate and delete customer review", s_adr == 302 and len(q("select * from product_reviews where comment='Great QA fit and fabric'")) == 0)
     check("customer blocked from admin", s == 302)
 finally:
     srv.terminate(); logf.close()

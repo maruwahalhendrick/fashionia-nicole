@@ -65,7 +65,7 @@ $shareMessage = $product ? t('catalog.share_query', [
       ?>
       <?php if ($galleryImages !== []): ?>
         <div class="product-gallery-stage">
-          <img class="product-gallery-main" data-gallery-main src="img/<?= e($galleryImages[0]) ?>" alt="<?= e($product['product_name']) ?>">
+          <img class="product-gallery-main" data-gallery-main data-lightbox-open src="img/<?= e($galleryImages[0]) ?>" alt="<?= e($product['product_name']) ?>" title="<?= e(t('catalog.zoom_hint')) ?>">
           <button type="button" class="product-gallery-nav product-gallery-prev" data-gallery-prev aria-label="<?= e(t('catalog.gallery_prev')) ?>"<?= $hasMultipleGallery ? '' : ' hidden' ?>>&#8249;</button>
           <button type="button" class="product-gallery-nav product-gallery-next" data-gallery-next aria-label="<?= e(t('catalog.gallery_next')) ?>"<?= $hasMultipleGallery ? '' : ' hidden' ?>>&#8250;</button>
         </div>
@@ -221,6 +221,107 @@ $shareMessage = $product ? t('catalog.share_query', [
       <?php endif; ?>
     </dialog>
   <?php endif; ?>
+
+  <?php
+    $reviewSummary = $data['review_summary'] ?? ['reviews' => [], 'count' => 0, 'avg_rating' => 0.0, 'fit' => ['small' => 0, 'true' => 0, 'large' => 0]];
+    $canReview = !empty($data['can_review']);
+    $fitLabels = [
+        'small' => t('reviews.fit_small'),
+        'true' => t('reviews.fit_true'),
+        'large' => t('reviews.fit_large'),
+    ];
+  ?>
+  <section id="reviews" class="card reviews-section">
+    <div class="reviews-head">
+      <div>
+        <p class="eyebrow"><?= e(t('reviews.eyebrow')) ?></p>
+        <h2><?= e(t('reviews.section_title')) ?> (<?= (int) $reviewSummary['count'] ?>)</h2>
+      </div>
+      <?php if ((int) $reviewSummary['count'] > 0): ?>
+        <div class="reviews-avg">
+          <strong><?= number_format((float) $reviewSummary['avg_rating'], 1) ?> / 5.0</strong>
+          <span class="review-stars"><?= str_repeat('★', (int) round((float) $reviewSummary['avg_rating'])) . str_repeat('☆', 5 - (int) round((float) $reviewSummary['avg_rating'])) ?></span>
+        </div>
+      <?php endif; ?>
+    </div>
+
+    <?php if ((int) $reviewSummary['count'] > 0): ?>
+      <div class="fit-score-box" data-fit-score-box>
+        <p class="fit-score-title"><?= e(t('reviews.fit_title')) ?></p>
+        <div class="fit-score-bars">
+          <?php foreach (['small', 'true', 'large'] as $fk): ?>
+            <div class="fit-score-row">
+              <span><?= e($fitLabels[$fk]) ?></span>
+              <div class="fit-score-track"><div class="fit-score-fill" style="width:<?= (int) ($reviewSummary['fit'][$fk] ?? 0) ?>%"></div></div>
+              <span><?= (int) ($reviewSummary['fit'][$fk] ?? 0) ?>%</span>
+            </div>
+          <?php endforeach; ?>
+        </div>
+      </div>
+    <?php endif; ?>
+
+    <?php if ($canReview): ?>
+      <form method="POST" action="submit_review.php" class="review-form">
+        <?= csrf_field() ?>
+        <input type="hidden" name="product_id" value="<?= (int) $product['product_id'] ?>">
+        <h3><?= e(t('reviews.form_title')) ?></h3>
+        <div class="review-form-row">
+          <div>
+            <label for="review_rating"><?= e(t('reviews.rating_label')) ?></label>
+            <select id="review_rating" name="rating" required>
+              <option value="5">★★★★★ (5)</option>
+              <option value="4">★★★★☆ (4)</option>
+              <option value="3">★★★☆☆ (3)</option>
+              <option value="2">★★☆☆☆ (2)</option>
+              <option value="1">★☆☆☆☆ (1)</option>
+            </select>
+          </div>
+          <div>
+            <label for="review_fit"><?= e(t('reviews.fit_label')) ?></label>
+            <select id="review_fit" name="fit_score" required>
+              <option value="true"><?= e(t('reviews.fit_true')) ?></option>
+              <option value="small"><?= e(t('reviews.fit_small')) ?></option>
+              <option value="large"><?= e(t('reviews.fit_large')) ?></option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="review_comment"><?= e(t('reviews.comment_label')) ?></label>
+          <textarea id="review_comment" name="comment" rows="3" required placeholder="<?= e(t('reviews.comment_placeholder')) ?>"></textarea>
+        </div>
+        <button type="submit" class="btn"><?= e(t('reviews.submit_btn')) ?></button>
+      </form>
+    <?php else: ?>
+      <p class="field-note" style="margin-bottom:14px;"><?= e(t('reviews.verified_buyer_note')) ?></p>
+    <?php endif; ?>
+
+    <?php if (empty($reviewSummary['reviews'])): ?>
+      <p class="field-note"><?= e(t('reviews.empty_product')) ?></p>
+    <?php else: ?>
+      <div class="review-list">
+        <?php foreach ($reviewSummary['reviews'] as $rev): ?>
+          <article class="review-item">
+            <div class="review-card-head">
+              <div>
+                <strong><?= e($rev['full_name']) ?></strong>
+                <span class="review-stars"><?= str_repeat('★', (int) $rev['rating']) . str_repeat('☆', 5 - (int) $rev['rating']) ?></span>
+              </div>
+              <span class="badge"><?= e($fitLabels[(string) $rev['fit_score']] ?? $fitLabels['true']) ?></span>
+            </div>
+            <p class="review-comment"><?= e($rev['comment']) ?></p>
+            <p class="field-note"><?= e((string) $rev['created_at']) ?></p>
+          </article>
+        <?php endforeach; ?>
+      </div>
+    <?php endif; ?>
+  </section>
+
+  <dialog class="lightbox-dialog" data-lightbox-dialog aria-label="<?= e($product['product_name']) ?>">
+    <button type="button" class="lightbox-close" data-lightbox-close aria-label="<?= e(t('catalog.size_guide_close')) ?>">×</button>
+    <button type="button" class="lightbox-nav lightbox-prev" data-lightbox-prev aria-label="<?= e(t('catalog.gallery_prev')) ?>">&#8249;</button>
+    <img class="lightbox-img" data-lightbox-img src="img/<?= e($galleryImages[0] ?? '') ?>" alt="<?= e($product['product_name']) ?>">
+    <button type="button" class="lightbox-nav lightbox-next" data-lightbox-next aria-label="<?= e(t('catalog.gallery_next')) ?>">&#8250;</button>
+  </dialog>
 
   <?php if ($similarProducts !== []): ?>
     <section class="similar-section">

@@ -9,10 +9,10 @@ declare(strict_types=1);
 function shipping_options(): array
 {
     return [
-        'pickup' => ['label_key' => 'shipping.pickup', 'cost' => 0.0],
-        'sicepat_reg' => ['label_key' => 'shipping.sicepat_reg', 'cost' => 12000.0],
-        'jne_reg' => ['label_key' => 'shipping.jne_reg', 'cost' => 15000.0],
-        'jnt_reg' => ['label_key' => 'shipping.jnt_reg', 'cost' => 18000.0],
+        'pickup' => ['label_key' => 'shipping.pickup', 'eta_key' => 'shipping.eta_pickup', 'courier' => 'Fashionia Store', 'cost' => 0.0],
+        'sicepat_reg' => ['label_key' => 'shipping.sicepat_reg', 'eta_key' => 'shipping.eta_reg', 'courier' => 'SiCepat', 'cost' => 12000.0],
+        'jne_reg' => ['label_key' => 'shipping.jne_reg', 'eta_key' => 'shipping.eta_reg', 'courier' => 'JNE', 'cost' => 15000.0],
+        'jnt_reg' => ['label_key' => 'shipping.jnt_reg', 'eta_key' => 'shipping.eta_fast', 'courier' => 'J&T Express', 'cost' => 18000.0],
     ];
 }
 

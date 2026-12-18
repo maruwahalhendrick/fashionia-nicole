@@ -69,7 +69,14 @@ if (!isset($shippingOptions[$selectedShipping])) {
             <div class="payment-option shipping-option">
               <input id="shipping-<?= e((string) $code) ?>" type="radio" name="shipping_method" value="<?= e((string) $code) ?>"
                      data-shipping-cost="<?= e((string) $option['cost']) ?>" <?= $selectedShipping === $code ? 'checked' : '' ?> required>
-              <label for="shipping-<?= e((string) $code) ?>"><span><?= e(t($option['label_key'])) ?></span></label>
+              <label for="shipping-<?= e((string) $code) ?>" class="shipping-card-label">
+                <span class="shipping-card-head">
+                  <strong><?= e((string) ($option['courier'] ?? '')) ?></strong>
+                  <span class="shipping-card-cost"><?= $option['cost'] > 0 ? format_rupiah((float) $option['cost']) : e(t('shipping.free')) ?></span>
+                </span>
+                <span class="shipping-card-sub"><?= e(t($option['label_key'])) ?></span>
+                <span class="shipping-card-eta"><?= e(t((string) ($option['eta_key'] ?? 'shipping.eta_reg'))) ?></span>
+              </label>
             </div>
           <?php $sIdx++; endforeach; ?>
         </div>

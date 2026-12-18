@@ -385,6 +385,29 @@ document.addEventListener('DOMContentLoaded', () => {
   colorInputs.forEach((input) => input.addEventListener('change', () => {
     if (input.checked) applyColorImages(input);
   }));
+
+  const lightbox = document.querySelector('[data-lightbox-dialog]');
+  const lbImg = lightbox?.querySelector('[data-lightbox-img]');
+  const lbPrev = lightbox?.querySelector('[data-lightbox-prev]');
+  const lbNext = lightbox?.querySelector('[data-lightbox-next]');
+  const syncLightbox = () => {
+    if (!lbImg || !images.length) return;
+    lbImg.src = images[current];
+    const multi = images.length > 1;
+    if (lbPrev) lbPrev.hidden = !multi;
+    if (lbNext) lbNext.hidden = !multi;
+  };
+  if (lightbox && lbImg) {
+    main.addEventListener('click', () => {
+      syncLightbox();
+      if (typeof lightbox.showModal === 'function') lightbox.showModal();
+      else lightbox.setAttribute('open', '');
+    });
+    lightbox.querySelector('[data-lightbox-close]')?.addEventListener('click', () => lightbox.close());
+    lightbox.addEventListener('click', (event) => { if (event.target === lightbox) lightbox.close(); });
+    lbPrev?.addEventListener('click', () => { if (images.length > 1) { show(current - 1); syncLightbox(); } });
+    lbNext?.addEventListener('click', () => { if (images.length > 1) { show(current + 1); syncLightbox(); } });
+  }
 });
 
 /* Catalog filter drawer + auto-submit selects */

@@ -110,6 +110,8 @@ if ($similarProducts !== []) {
 }
 
 $user = current_user();
+$reviewSummary = $product ? get_product_reviews($conn, (int) $product['product_id']) : ['reviews' => [], 'count' => 0, 'avg_rating' => 0.0, 'fit' => ['small' => 0, 'true' => 0, 'large' => 0]];
+$canReview = $product && $user && ($user['role'] ?? '') !== 'admin' && user_has_purchased_product($conn, (int) $user['user_id'], (int) $product['product_id']);
 
 return [
     'product' => $product,
@@ -121,5 +123,7 @@ return [
     'similar_products' => array_slice($similarProducts, 0, 4),
     'cart_count' => get_cart_count($conn, $user ? $user['user_id'] : null),
     'wishlist_ids' => ($user && ($user['role'] ?? '') !== 'admin') ? get_user_wishlist_ids($conn, (int) $user['user_id']) : [],
+    'review_summary' => $reviewSummary,
+    'can_review' => $canReview,
     'flashes' => get_flashes(),
 ];
