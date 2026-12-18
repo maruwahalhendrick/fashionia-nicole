@@ -1,0 +1,40 @@
+# Changelog
+
+All notable system updates for the Fashionia thesis project are documented in this file.
+
+## [v13] 2026-12-18 (Commit `668c56c`, `5ac01c4`)
+- Standardized variant sizes across legacy products: `#8` and `#10` to EU `38` to `42`, `#9` heels to EU `36` to `40`, and `#11` to `#15` bags and accessories to `One Size` (`database/migration_v13.sql`).
+- Synced default PDP color selection with each product's catalog card image.
+- Hidden redundant Size Guide buttons and Fit Score controls on `One Size` categories (Bags and Accessories).
+- Kept Wishlist and Share actions visible on out-of-stock product pages and expanded the shoe size guide to include sizes `36` and `37`.
+- Added 9 missing swatch hex definitions in `includes/format.php` (`Dusty Pink`, `Sage`, `Charcoal`, `Mocha`, `Emerald`, `Champagne`, `Light Blue`, `Sand`, `Taupe`).
+- Replaced all 43 legacy product images (`#1` to `#15` base, alt, and color variants) with uniform `900x900` warm studio photography without third-party brand logos.
+
+## [v12] 2026-12-18 (Commit `0c18b27`)
+- Added verified-buyer Customer Reviews and Fit Score (`product_reviews` table via `migration_v12.sql`, `reviews.php`, `submit_review.php`, `admin/reviews.php`).
+- Added native `<dialog>` click-to-zoom lightbox on the product detail gallery.
+- Consolidated catalog navigation into a single category subheader with 4-item homepage category previews and `1:1` product cards.
+- Upgraded checkout shipping selection with structured carrier cards and static rate estimates.
+- Expanded automated verification suite to 114 checks.
+
+## [v11] 2026-12-18 (Commit `35ab4b2`)
+- Migrated customer wishlist from browser storage to the `wishlists` database table (`migration_v11.sql`, `wishlist.php`, `toggle_wishlist.php`).
+- Added color-matched product thumbnails in `cart.php` and `checkout.php`.
+- Added admin per-color image upload and deletion in `admin/products.php` with `getimagesize()` MIME fallback.
+- Polished gallery thumbnail grids, active wishlist heart state, and empty-state layouts.
+
+## [v10] 2026-12-18 (Commit `08d3e12`, `72b6bbc`, `f8a6934`)
+- Added `product_color_images` table (`migration_v10.sql`) mapping 116 color-variant images across all 35 products.
+- Wired interactive color-to-gallery switching on the product detail page.
+- Restricted wishlist buttons to authenticated customer accounts.
+
+## [v9] 2026-12-18 (Commit `7baa636`)
+- Added per-size inventory tracking (`product_variants.stock` via `migration_v9.sql`) with automatic aggregate sync to `products.stock`.
+- Enforced variant-level stock management in `admin/inventory.php` and `admin/products.php`.
+
+## [v8] 2026-12-18 (Commit `1df0c57`)
+- Set English as the primary default language (`migration_v8.sql`) with Indonesian as the secondary toggle language.
+
+## [v1 to v7] Initial Build and Core Operations (Commits `23c3a68` to `3a60ff9`)
+- Built three-layer PHP 8 + MariaDB storefront and admin architecture (`migration_v2.sql` to `migration_v7.sql`).
+- Implemented 35-product catalog, live search autocomplete, promotions, vouchers, partial checkout, simulated payment instructions, order status logs, and sales profit reporting.
