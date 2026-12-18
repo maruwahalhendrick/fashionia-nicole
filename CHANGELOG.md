@@ -2,6 +2,11 @@
 
 All notable system updates for the Fashionia thesis project are documented in this file.
 
+## [v15] 2026-12-18
+- Reworked the admin product add/edit form into sectioned cards with inline field validation, minimum-margin price hints, and draft-preserving form state.
+- Unified per-color image management into one media grid with color chips, inline upload, and delete actions.
+- Added a filter toolbar to the product list and highlighted the row being edited.
+
 ## [v14] 2026-12-18
 - Added sales charts to the admin dashboard: 14-day revenue and profit trend, order status donut, payment method breakdown, and top products by item revenue.
 - Added Average Order Value and Profit Margin KPI cards using paid, non-cancelled orders.

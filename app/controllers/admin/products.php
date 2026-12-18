@@ -49,6 +49,32 @@ $handleImageUpload = static function (array $file): array {
     return ['ok' => true, 'filename' => $filename, 'error' => null];
 };
 
+$isIdLang = static fn (): bool => function_exists('current_lang') && current_lang() === 'id';
+$saveProductFormState = static function (string $formKey, array $post, array $errors): void {
+    $old = [
+        'product_name' => (string) ($post['product_name'] ?? ''),
+        'category_id' => (string) ($post['category_id'] ?? ''),
+        'price' => (string) ($post['price'] ?? ''),
+        'cost_price' => (string) ($post['cost_price'] ?? '0'),
+        'stock' => (string) ($post['stock'] ?? '0'),
+        'description' => (string) ($post['description'] ?? ''),
+        'colors' => (string) ($post['colors'] ?? ''),
+        'variant_price' => is_array($post['variant_price'] ?? null) ? $post['variant_price'] : [],
+        'variant_stock' => is_array($post['variant_stock'] ?? null) ? $post['variant_stock'] : [],
+    ];
+    $_SESSION['admin_product_form_old'][$formKey] = $old;
+    $_SESSION['admin_product_form_errors'][$formKey] = $errors;
+};
+$clearProductFormState = static function (string $formKey): void {
+    unset($_SESSION['admin_product_form_old'][$formKey], $_SESSION['admin_product_form_errors'][$formKey]);
+};
+$markProductFormSaved = static function (string $formKey): void {
+    $_SESSION['admin_product_form_saved'][$formKey] = true;
+};
+$formatMinPriceText = static function (float $costPrice): string {
+    return 'Rp ' . number_format(ceil($costPrice * 1.05), 0, ',', '.');
+};
+
 $meetsMinimumMargin = static function (float $price, float $costPrice): bool {
     if ($costPrice <= 0.0) {
         return $price > 0.0;
@@ -147,6 +173,58 @@ $saveGalleryUploads = static function ($conn, int $productId, array $files) use 
     mysqli_stmt_close($ins);
     return $error;
 };
+$saveInlineColorUploads = static function ($conn, int $productId, array $files) use ($handleImageUpload): ?string {
+    if (!isset($files['name']) || !is_array($files['name'])) {
+        return null;
+    }
+    $error = null;
+    $ins = mysqli_prepare($conn, 'INSERT INTO product_color_images (product_id, color_name, image_name, sort_order) VALUES (?, ?, ?, ?)');
+    foreach ($files['name'] as $rawColor => $names) {
+        $colorName = substr(trim((string) $rawColor), 0, 50);
+        if ($colorName === '') {
+            continue;
+        }
+        $nameList = is_array($names) ? $names : [$names];
+        $typeList = is_array($files['type'][$rawColor] ?? null) ? $files['type'][$rawColor] : [$files['type'][$rawColor] ?? ''];
+        $tmpList = is_array($files['tmp_name'][$rawColor] ?? null) ? $files['tmp_name'][$rawColor] : [$files['tmp_name'][$rawColor] ?? ''];
+        $errList = is_array($files['error'][$rawColor] ?? null) ? $files['error'][$rawColor] : [$files['error'][$rawColor] ?? UPLOAD_ERR_NO_FILE];
+        $sizeList = is_array($files['size'][$rawColor] ?? null) ? $files['size'][$rawColor] : [$files['size'][$rawColor] ?? 0];
+
+        $maxStmt = mysqli_prepare($conn, 'SELECT COALESCE(MAX(sort_order), 0) AS max_sort FROM product_color_images WHERE product_id = ? AND color_name = ?');
+        mysqli_stmt_bind_param($maxStmt, 'is', $productId, $colorName);
+        mysqli_stmt_execute($maxStmt);
+        $maxRes = mysqli_stmt_get_result($maxStmt);
+        $maxRow = $maxRes ? mysqli_fetch_assoc($maxRes) : null;
+        mysqli_stmt_close($maxStmt);
+        $nextSort = (int) ($maxRow['max_sort'] ?? 0);
+
+        foreach ($nameList as $i => $fileName) {
+            $fileErr = (int) ($errList[$i] ?? UPLOAD_ERR_NO_FILE);
+            if ($fileErr === UPLOAD_ERR_NO_FILE) {
+                continue;
+            }
+            $upload = $handleImageUpload([
+                'name' => $fileName,
+                'type' => $typeList[$i] ?? '',
+                'tmp_name' => $tmpList[$i] ?? '',
+                'error' => $fileErr,
+                'size' => $sizeList[$i] ?? 0,
+            ]);
+            if (!$upload['ok']) {
+                $error = (string) $upload['error'];
+                continue;
+            }
+            if ($upload['filename'] !== null) {
+                $nextSort++;
+                $imgName = (string) $upload['filename'];
+                mysqli_stmt_bind_param($ins, 'issi', $productId, $colorName, $imgName, $nextSort);
+                mysqli_stmt_execute($ins);
+            }
+        }
+    }
+    mysqli_stmt_close($ins);
+    return $error;
+};
 $deleteGalleryImages = static function ($conn, int $productId, array $imageIds): void {
     $ids = array_values(array_unique(array_filter(array_map('intval', $imageIds), static fn (int $id): bool => $id > 0)));
     if ($ids === []) {
@@ -193,36 +271,82 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = (string) ($_POST['action'] ?? 'create');
 
     if ($action === 'create') {
+        $formKey = 'create';
         $categoryId = (int) ($_POST['category_id'] ?? 0);
         $name = trim((string) ($_POST['product_name'] ?? ''));
         $desc = trim((string) ($_POST['description'] ?? ''));
-        $basePrice = (float) ($_POST['price'] ?? -1);
-        $costPrice = (float) ($_POST['cost_price'] ?? 0);
-        $stock = (int) ($_POST['stock'] ?? -1);
+        $basePriceRaw = trim((string) ($_POST['price'] ?? ''));
+        $basePrice = is_numeric($basePriceRaw) ? (float) $basePriceRaw : -1.0;
+        $costPriceRaw = trim((string) ($_POST['cost_price'] ?? '0'));
+        $costPrice = is_numeric($costPriceRaw) ? (float) $costPriceRaw : -1.0;
         $sizePrices = $parseSizePrices($_POST, max(0.0, $basePrice));
         $sizeStocks = $parseSizeStocks($_POST, array_keys($sizePrices), []);
         $colors = $parseColors((string) ($_POST['colors'] ?? ''));
         $price = min($sizePrices);
-        $marginsOk = $meetsMinimumMargin($price, $costPrice);
-        foreach ($sizePrices as $sizePrice) {
-            if (!$meetsMinimumMargin($sizePrice, $costPrice)) {
+        $formErrors = [];
+        $idMode = $isIdLang();
+        $minPriceLabel = $formatMinPriceText(max(0.0, $costPrice));
+
+        if ($name === '') {
+            $formErrors['product_name'] = $idMode ? 'Nama produk wajib diisi.' : 'Product name is required.';
+        }
+        if ($categoryId <= 0) {
+            $formErrors['category_id'] = $idMode ? 'Pilih kategori produk.' : 'Please select a product category.';
+        }
+        if ($costPrice < 0) {
+            $formErrors['cost_price'] = $idMode ? 'HPP tidak boleh negatif.' : 'Cost price cannot be negative.';
+        }
+        if ($basePrice <= 0) {
+            $formErrors['price'] = $idMode ? 'Harga jual harus lebih dari 0.' : 'Selling price must be greater than 0.';
+        } elseif ($costPrice >= 0 && !$meetsMinimumMargin($basePrice, $costPrice)) {
+            $formErrors['price'] = $idMode
+                ? 'Harga jual minimal ' . $minPriceLabel . ' (margin minimal 5% di atas HPP).'
+                : 'Selling price must be at least ' . $minPriceLabel . ' (minimum 5% above cost price).';
+        }
+        $marginsOk = $meetsMinimumMargin($price, max(0.0, $costPrice));
+        foreach ($sizePrices as $sizeLabel => $sizePrice) {
+            if ($costPrice >= 0 && !$meetsMinimumMargin($sizePrice, $costPrice)) {
                 $marginsOk = false;
+                $formErrors['variant_price'][$sizeLabel] = $idMode
+                    ? 'Minimal ' . $minPriceLabel . ' (HPP + 5%).'
+                    : 'Minimum ' . $minPriceLabel . ' (cost + 5%).';
             }
         }
         if ($sizeStocks === null) {
+            $postedStocks = is_array($_POST['variant_stock'] ?? null) ? $_POST['variant_stock'] : [];
+            foreach (array_keys($sizePrices) as $sizeLabel) {
+                $rawStock = trim((string) ($postedStocks[$sizeLabel] ?? ''));
+                if ($rawStock !== '' && !preg_match('/^\d+$/', $rawStock)) {
+                    $formErrors['variant_stock'][$sizeLabel] = $idMode ? 'Harus bilangan bulat >= 0.' : 'Must be a whole number >= 0.';
+                }
+            }
+            $formErrors['stock'] = $idMode ? 'Stok varian tidak valid.' : 'Variant stock value is invalid.';
+            $saveProductFormState($formKey, $_POST, $formErrors);
             set_flash('error', t('flash.product.invalid_stock'));
             header('Location: products.php');
             exit();
         }
         $stock = array_sum($sizeStocks);
+        if ($stock < 1) {
+            $formErrors['stock'] = $idMode
+                ? 'Minimal 1 varian harus memiliki stok minimal 1 unit.'
+                : 'At least 1 variant must have stock of at least 1 unit.';
+        }
 
         if ($name === '' || $categoryId <= 0 || $basePrice < 0 || $costPrice < 0) {
+            $saveProductFormState($formKey, $_POST, $formErrors);
             set_flash('error', t('flash.product.invalid_create'));
-        } elseif (!$marginsOk) {
+        } elseif (!$marginsOk || isset($formErrors['price'])) {
+            $saveProductFormState($formKey, $_POST, $formErrors);
             set_flash('error', t('flash.product.margin_invalid'));
+        } elseif ($stock < 1) {
+            $saveProductFormState($formKey, $_POST, $formErrors);
+            set_flash('error', $formErrors['stock']);
         } else {
             $upload = $handleImageUpload($_FILES['image'] ?? []);
             if (!$upload['ok']) {
+                $formErrors['image'] = (string) $upload['error'];
+                $saveProductFormState($formKey, $_POST, $formErrors);
                 set_flash('error', (string) $upload['error']);
             } else {
                 $image = (string) ($upload['filename'] ?? '');
@@ -236,12 +360,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $newProductId = (int) mysqli_insert_id($conn);
                     $saveVariantsAndColors($conn, $newProductId, $sizePrices, $sizeStocks, $colors);
                     $galleryError = $saveGalleryUploads($conn, $newProductId, $_FILES['gallery_images'] ?? []);
+                    $colorImgError = $saveInlineColorUploads($conn, $newProductId, $_FILES['inline_color_images'] ?? []);
+                    if ($galleryError === null && $colorImgError !== null) {
+                        $galleryError = $colorImgError;
+                    }
+                    $clearProductFormState($formKey);
+                    $markProductFormSaved($formKey);
                     if ($galleryError !== null) {
                         set_flash('error', $galleryError);
                     } else {
                         set_flash('success', t('flash.product.created', [':name' => $name]));
                     }
                 } else {
+                    $saveProductFormState($formKey, $_POST, $formErrors);
                     set_flash('error', t('flash.product.failed_create'));
                 }
                 mysqli_stmt_close($stmt);
@@ -253,12 +384,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($action === 'update') {
         $productId = (int) ($_POST['product_id'] ?? 0);
+        $formKey = $productId > 0 ? 'edit:' . $productId : 'create';
+        $editRedirect = $productId > 0 ? 'products.php?edit=' . $productId : 'products.php';
         $categoryId = (int) ($_POST['category_id'] ?? 0);
         $name = trim((string) ($_POST['product_name'] ?? ''));
         $desc = trim((string) ($_POST['description'] ?? ''));
-        $basePrice = (float) ($_POST['price'] ?? -1);
-        $costPrice = (float) ($_POST['cost_price'] ?? 0);
-        $stock = (int) ($_POST['stock'] ?? -1);
+        $basePriceRaw = trim((string) ($_POST['price'] ?? ''));
+        $basePrice = is_numeric($basePriceRaw) ? (float) $basePriceRaw : -1.0;
+        $costPriceRaw = trim((string) ($_POST['cost_price'] ?? '0'));
+        $costPrice = is_numeric($costPriceRaw) ? (float) $costPriceRaw : -1.0;
         $existingVariants = $productId > 0 ? get_product_variants($conn, $productId) : [];
         $existingSizeLabels = array_keys($existingVariants);
         $existingSizeStocks = array_map(static fn (array $v): int => (int) $v['stock'], $existingVariants);
@@ -266,23 +400,71 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $sizeStocks = $parseSizeStocks($_POST, array_keys($sizePrices), $existingSizeStocks);
         $colors = $parseColors((string) ($_POST['colors'] ?? ''));
         $price = min($sizePrices);
-        $marginsOk = $meetsMinimumMargin($price, $costPrice);
-        foreach ($sizePrices as $sizePrice) {
-            if (!$meetsMinimumMargin($sizePrice, $costPrice)) {
+        $formErrors = [];
+        $idMode = $isIdLang();
+        $minPriceLabel = $formatMinPriceText(max(0.0, $costPrice));
+
+        if ($name === '') {
+            $formErrors['product_name'] = $idMode ? 'Nama produk wajib diisi.' : 'Product name is required.';
+        }
+        if ($categoryId <= 0) {
+            $formErrors['category_id'] = $idMode ? 'Pilih kategori produk.' : 'Please select a product category.';
+        }
+        if ($costPrice < 0) {
+            $formErrors['cost_price'] = $idMode ? 'HPP tidak boleh negatif.' : 'Cost price cannot be negative.';
+        }
+        if ($basePrice <= 0) {
+            $formErrors['price'] = $idMode ? 'Harga jual harus lebih dari 0.' : 'Selling price must be greater than 0.';
+        } elseif ($costPrice >= 0 && !$meetsMinimumMargin($basePrice, $costPrice)) {
+            $formErrors['price'] = $idMode
+                ? 'Harga jual minimal ' . $minPriceLabel . ' (margin minimal 5% di atas HPP).'
+                : 'Selling price must be at least ' . $minPriceLabel . ' (minimum 5% above cost price).';
+        }
+        $marginsOk = $meetsMinimumMargin($price, max(0.0, $costPrice));
+        foreach ($sizePrices as $sizeLabel => $sizePrice) {
+            if ($costPrice >= 0 && !$meetsMinimumMargin($sizePrice, $costPrice)) {
                 $marginsOk = false;
+                $formErrors['variant_price'][$sizeLabel] = $idMode
+                    ? 'Minimal ' . $minPriceLabel . ' (HPP + 5%).'
+                    : 'Minimum ' . $minPriceLabel . ' (cost + 5%).';
             }
         }
         if ($sizeStocks === null) {
+            $postedStocks = is_array($_POST['variant_stock'] ?? null) ? $_POST['variant_stock'] : [];
+            foreach (array_keys($sizePrices) as $sizeLabel) {
+                $rawStock = trim((string) ($postedStocks[$sizeLabel] ?? ''));
+                if ($rawStock !== '' && !preg_match('/^\d+$/', $rawStock)) {
+                    $formErrors['variant_stock'][$sizeLabel] = $idMode ? 'Harus bilangan bulat >= 0.' : 'Must be a whole number >= 0.';
+                }
+            }
+            $formErrors['stock'] = $idMode ? 'Stok varian tidak valid.' : 'Variant stock value is invalid.';
+            $saveProductFormState($formKey, $_POST, $formErrors);
             set_flash('error', t('flash.product.invalid_stock'));
-            header('Location: products.php?edit=' . $productId);
+            header('Location: ' . $editRedirect);
             exit();
         }
         $stock = array_sum($sizeStocks);
+        if ($stock < 1) {
+            $formErrors['stock'] = $idMode
+                ? 'Minimal 1 varian harus memiliki stok minimal 1 unit.'
+                : 'At least 1 variant must have stock of at least 1 unit.';
+        }
 
         if ($productId <= 0 || $name === '' || $categoryId <= 0 || $basePrice < 0 || $costPrice < 0) {
+            $saveProductFormState($formKey, $_POST, $formErrors);
             set_flash('error', t('flash.product.invalid_update'));
-        } elseif (!$marginsOk) {
+            header('Location: ' . $editRedirect);
+            exit();
+        } elseif (!$marginsOk || isset($formErrors['price'])) {
+            $saveProductFormState($formKey, $_POST, $formErrors);
             set_flash('error', t('flash.product.margin_invalid'));
+            header('Location: ' . $editRedirect);
+            exit();
+        } elseif ($stock < 1) {
+            $saveProductFormState($formKey, $_POST, $formErrors);
+            set_flash('error', $formErrors['stock']);
+            header('Location: ' . $editRedirect);
+            exit();
         } else {
             $curStmt = mysqli_prepare($conn, 'SELECT image FROM products WHERE product_id = ?');
             mysqli_stmt_bind_param($curStmt, 'i', $productId);
@@ -296,7 +478,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 $upload = $handleImageUpload($_FILES['image'] ?? []);
                 if (!$upload['ok']) {
+                    $formErrors['image'] = (string) $upload['error'];
+                    $saveProductFormState($formKey, $_POST, $formErrors);
                     set_flash('error', (string) $upload['error']);
+                    header('Location: ' . $editRedirect);
+                    exit();
                 } else {
                     $image = $upload['filename'] !== null ? (string) $upload['filename'] : (string) ($curProd['image'] ?? '');
                     $stmt = mysqli_prepare(
@@ -313,13 +499,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             $deleteGalleryImages($conn, $productId, $removeImages);
                         }
                         $galleryError = $saveGalleryUploads($conn, $productId, $_FILES['gallery_images'] ?? []);
+                        $colorImgError = $saveInlineColorUploads($conn, $productId, $_FILES['inline_color_images'] ?? []);
+                        if ($galleryError === null && $colorImgError !== null) {
+                            $galleryError = $colorImgError;
+                        }
+                        $clearProductFormState($formKey);
+                        $markProductFormSaved($formKey);
                         if ($galleryError !== null) {
                             set_flash('error', $galleryError);
                         } else {
                             set_flash('success', t('flash.product.updated', [':name' => $name]));
                         }
                     } else {
+                        $saveProductFormState($formKey, $_POST, $formErrors);
                         set_flash('error', t('flash.product.failed_update'));
+                        mysqli_stmt_close($stmt);
+                        header('Location: ' . $editRedirect);
+                        exit();
                     }
                     mysqli_stmt_close($stmt);
                 }
@@ -643,6 +839,16 @@ if ($editId > 0) {
     }
 }
 
+$formKey = $editingProduct ? 'edit:' . (int) $editingProduct['product_id'] : 'create';
+$formOld = $_SESSION['admin_product_form_old'][$formKey] ?? null;
+$formErrors = $_SESSION['admin_product_form_errors'][$formKey] ?? [];
+$formJustSaved = !empty($_SESSION['admin_product_form_saved'][$formKey]);
+unset(
+    $_SESSION['admin_product_form_old'][$formKey],
+    $_SESSION['admin_product_form_errors'][$formKey],
+    $_SESSION['admin_product_form_saved'][$formKey]
+);
+
 return [
     'products' => $products,
     'categories' => $categories,
@@ -652,6 +858,10 @@ return [
     'editing_color_list' => $editingColorList,
     'editing_gallery' => $editingGallery,
     'editing_color_images' => $editingColorImages,
+    'form_key' => $formKey,
+    'form_old' => $formOld,
+    'form_errors' => $formErrors,
+    'form_just_saved' => $formJustSaved,
     'filters' => [
         'search' => $search,
         'category' => $categoryId,
