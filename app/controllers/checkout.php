@@ -63,6 +63,7 @@ while ($res && ($row = mysqli_fetch_assoc($res))) {
     $row['price'] = $deal['final'];
     $row['has_discount'] = $deal['promotion'] !== null && $deal['final'] < $basePrice;
     $row['promotion_name'] = $deal['promotion']['promotion_name'] ?? '';
+    $row['image'] = get_product_color_thumbnail($conn, (int) $row['product_id'], (string) ($row['selected_color'] ?? ''), (string) ($row['image'] ?? ''));
     $row['line_total'] = $deal['final'] * $qty;
     $subtotal += $row['line_total'];
     $items[] = $row;

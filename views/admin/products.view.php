@@ -120,6 +120,56 @@ ob_start();
   <?php endforeach; ?>
 <?php endif; ?>
 
+<?php
+$editingColorList = $data['editing_color_list'] ?? [];
+$editingColorImages = $data['editing_color_images'] ?? [];
+?>
+<?php if ($editing): ?>
+  <div class="card">
+    <h3 style="margin-bottom:6px;"><?= e(t('admin.products.color_images_title')) ?></h3>
+    <p class="field-note" style="margin-bottom:12px;"><?= e(t('admin.products.color_images_hint')) ?></p>
+    <?php if ($editingColorImages !== []): ?>
+      <div class="gallery-thumb-grid" style="margin-bottom:14px;">
+        <?php foreach ($editingColorImages as $ci): ?>
+          <div class="gallery-thumb-item">
+            <img src="../img/<?= e($ci['image_name']) ?>" alt="<?= e($ci['color_name']) ?>">
+            <span class="field-note" style="display:block;margin-top:4px;font-weight:600;"><?= e($ci['color_name']) ?></span>
+            <form method="POST" action="products.php" style="margin-top:4px;">
+              <?= csrf_field() ?>
+              <input type="hidden" name="action" value="delete_color_image">
+              <input type="hidden" name="product_id" value="<?= (int) $editing['product_id'] ?>">
+              <input type="hidden" name="color_image_id" value="<?= (int) $ci['color_image_id'] ?>">
+              <button type="submit" class="btn btn-danger" style="padding:4px 8px;font-size:12px;" data-confirm="<?= e(t('admin.products.confirm_delete_color_image')) ?>"><?= e(t('common.delete')) ?></button>
+            </form>
+          </div>
+        <?php endforeach; ?>
+      </div>
+    <?php endif; ?>
+    <form method="POST" action="products.php" enctype="multipart/form-data" style="display:flex;flex-wrap:wrap;gap:10px;align-items:end;">
+      <?= csrf_field() ?>
+      <input type="hidden" name="action" value="upload_color_images">
+      <input type="hidden" name="product_id" value="<?= (int) $editing['product_id'] ?>">
+      <div>
+        <label><?= e(t('admin.products.color_image_color')) ?></label>
+        <?php if ($editingColorList !== []): ?>
+          <select name="color_name" required>
+            <?php foreach ($editingColorList as $col): ?>
+              <option value="<?= e($col) ?>"><?= e($col) ?></option>
+            <?php endforeach; ?>
+          </select>
+        <?php else: ?>
+          <input type="text" name="color_name" placeholder="Black" required>
+        <?php endif; ?>
+      </div>
+      <div>
+        <label><?= e(t('admin.products.color_image_files')) ?></label>
+        <input type="file" name="color_images[]" accept="image/jpeg,image/png,image/webp" multiple required>
+      </div>
+      <button type="submit" class="btn btn-secondary"><?= e(t('admin.products.color_image_upload_btn')) ?></button>
+    </form>
+  </div>
+<?php endif; ?>
+
 <div class="card">
   <h3 style="margin-bottom:12px;"><?= e(t('admin.products.list')) ?></h3>
   <div class="table-responsive">

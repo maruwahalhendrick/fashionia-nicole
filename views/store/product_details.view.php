@@ -7,6 +7,8 @@ $sizeDeals = $data['size_deals'] ?? [];
 $colorOptions = $data['color_options'] ?? [];
 $colorImages = $data['color_images'] ?? [];
 $canWishlist = $user !== null && ($user['role'] ?? '') !== 'admin';
+$wishlistIds = $data['wishlist_ids'] ?? [];
+$isProductWishlisted = $canWishlist && $product && in_array((int) $product['product_id'], $wishlistIds, true);
 $sizePrices = $data['size_prices'] ?? [];
 $similarProducts = $data['similar_products'] ?? [];
 $hasVariants = $sizePrices !== [];
@@ -167,11 +169,11 @@ $shareMessage = $product ? t('catalog.share_query', [
         <?php endif; ?>
         <div class="pdp-actions">
           <?php if ($canWishlist): ?>
-            <button type="button" class="btn btn-secondary" data-wishlist-toggle="<?= (int) $product['product_id'] ?>"
+            <button type="button" class="btn btn-secondary<?= $isProductWishlisted ? ' active' : '' ?>" data-wishlist-toggle="<?= (int) $product['product_id'] ?>"
                     data-label-add="<?= e(t('catalog.wishlist_add')) ?>" data-label-remove="<?= e(t('catalog.wishlist_remove')) ?>"
-                    aria-pressed="false">
+                    aria-pressed="<?= $isProductWishlisted ? 'true' : 'false' ?>">
               <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 20.5s-7.2-4.4-9.3-8.5C.8 8.6 2.7 5 6.2 5c2.1 0 3.7 1.1 4.6 2.6h2.4C14.1 6.1 15.7 5 17.8 5c3.5 0 5.4 3.6 3.5 7-2.1 4.1-9.3 8.5-9.3 8.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-              <span data-wishlist-label><?= e(t('catalog.wishlist_add')) ?></span>
+              <span data-wishlist-label><?= e($isProductWishlisted ? t('catalog.wishlist_remove') : t('catalog.wishlist_add')) ?></span>
             </button>
           <?php endif; ?>
           <a class="btn btn-secondary btn-wa" data-wa-link href="<?= e(whatsapp_url($shareMessage)) ?>" target="_blank" rel="noopener"><?= e(t('catalog.share_whatsapp')) ?></a>

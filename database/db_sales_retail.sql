@@ -763,6 +763,19 @@ INSERT INTO `users` (`user_id`, `full_name`, `email`, `password`, `phone`, `role
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `wishlists`
+--
+
+CREATE TABLE `wishlists` (
+  `wishlist_id` int(11) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `product_id` int(11) NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `vouchers`
 --
 
@@ -862,6 +875,11 @@ ALTER TABLE `vouchers`
   ADD PRIMARY KEY (`voucher_id`),
   ADD UNIQUE KEY `voucher_code` (`voucher_code`);
 
+ALTER TABLE `wishlists`
+  ADD PRIMARY KEY (`wishlist_id`),
+  ADD UNIQUE KEY `uq_wishlist_user_product` (`user_id`,`product_id`),
+  ADD KEY `idx_wishlist_product` (`product_id`);
+
 --
 -- AUTO_INCREMENT for dumped tables
 --
@@ -914,6 +932,9 @@ ALTER TABLE `users`
 ALTER TABLE `vouchers`
   MODIFY `voucher_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
 
+ALTER TABLE `wishlists`
+  MODIFY `wishlist_id` int(11) NOT NULL AUTO_INCREMENT;
+
 ALTER TABLE `order_status_logs`
   MODIFY `log_id` int(11) NOT NULL AUTO_INCREMENT;
 
@@ -959,6 +980,10 @@ ALTER TABLE `order_status_logs`
 
 ALTER TABLE `product_variants`
   ADD CONSTRAINT `product_variants_ibfk_1` FOREIGN KEY (`product_id`) REFERENCES `products` (`product_id`) ON DELETE CASCADE;
+
+ALTER TABLE `wishlists`
+  ADD CONSTRAINT `wishlists_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE,
+  ADD CONSTRAINT `wishlists_ibfk_2` FOREIGN KEY (`product_id`) REFERENCES `products` (`product_id`) ON DELETE CASCADE;
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;

@@ -248,3 +248,57 @@ function get_product_color_images($conn, int $productId): array
     mysqli_stmt_close($stmt);
     return $map;
 }
+
+/**
+ * Product IDs saved in a customer's wishlist.
+ *
+ * @return int[]
+ */
+function get_user_wishlist_ids($conn, ?int $userId): array
+{
+    if ($userId === null || $userId <= 0) {
+        return [];
+    }
+    $ids = [];
+    $stmt = mysqli_prepare($conn, 'SELECT product_id FROM wishlists WHERE user_id = ? ORDER BY wishlist_id DESC');
+    if (!$stmt) {
+        return $ids;
+    }
+    mysqli_stmt_bind_param($stmt, 'i', $userId);
+    mysqli_stmt_execute($stmt);
+    $res = mysqli_stmt_get_result($stmt);
+    while ($res && ($row = mysqli_fetch_assoc($res))) {
+        $ids[] = (int) $row['product_id'];
+    }
+    mysqli_stmt_close($stmt);
+    return $ids;
+}
+
+/**
+ * Resolve the primary thumbnail for a (product_id, selected_color) pair with fallback.
+ */
+function get_product_color_thumbnail($conn, int $productId, ?string $colorName, string $fallbackImage = ''): string
+{
+    $color = trim((string) $colorName);
+    if ($productId > 0 && $color !== '') {
+        $stmt = mysqli_prepare(
+            $conn,
+            'SELECT image_name
+             FROM product_color_images
+             WHERE product_id = ? AND color_name = ?
+             ORDER BY sort_order ASC, color_image_id ASC
+             LIMIT 1'
+        );
+        if ($stmt) {
+            mysqli_stmt_bind_param($stmt, 'is', $productId, $color);
+            mysqli_stmt_execute($stmt);
+            $res = mysqli_stmt_get_result($stmt);
+            $row = $res ? mysqli_fetch_assoc($res) : null;
+            mysqli_stmt_close($stmt);
+            if ($row && !empty($row['image_name'])) {
+                return (string) $row['image_name'];
+            }
+        }
+    }
+    return $fallbackImage;
+}

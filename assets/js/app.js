@@ -404,43 +404,63 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 });
 
-/* Wishlist (localStorage, scoped per logged-in customer) */
+/* Wishlist (server-persisted per logged-in customer via toggle_wishlist.php) */
 document.addEventListener('DOMContentLoaded', () => {
   const userId = document.body?.dataset?.wishlistUser || '';
+  const csrfToken = document.body?.dataset?.csrfToken || '';
   const buttons = [...document.querySelectorAll('[data-wishlist-toggle]')];
-  if (!userId || !buttons.length) return;
-  const KEY = `fashionia_wishlist_u${userId}`;
-  const read = () => {
+  if (!userId || !csrfToken || !buttons.length) return;
+
+  const setButtonState = (btn, active) => {
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+    const text = active
+      ? (btn.dataset.labelRemove || 'Remove from wishlist')
+      : (btn.dataset.labelAdd || 'Save to wishlist');
+    const label = btn.querySelector('[data-wishlist-label]');
+    if (label) label.textContent = text;
+    btn.setAttribute('aria-label', text);
+    btn.setAttribute('title', text);
+  };
+
+  buttons.forEach((btn) => btn.addEventListener('click', async () => {
+    if (btn.disabled) return;
+    const productId = String(btn.dataset.wishlistToggle || '');
+    if (!productId) return;
+    btn.disabled = true;
     try {
-      const parsed = JSON.parse(localStorage.getItem(KEY) || '[]');
-      return Array.isArray(parsed) ? parsed.map(String) : [];
-    } catch (error) { return []; }
-  };
-  const write = (ids) => { try { localStorage.setItem(KEY, JSON.stringify(ids)); } catch (error) {} };
-  let saved = read();
-  const sync = () => {
-    buttons.forEach((btn) => {
-      const active = saved.includes(String(btn.dataset.wishlistToggle));
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-pressed', String(active));
-      const label = btn.querySelector('[data-wishlist-label]');
-      if (label) {
-        label.textContent = active
-          ? (btn.dataset.labelRemove || btn.getAttribute('aria-label') || '')
-          : (btn.dataset.labelAdd || btn.getAttribute('aria-label') || '');
+      const body = new URLSearchParams({ csrf_token: csrfToken, product_id: productId });
+      const res = await fetch('toggle_wishlist.php', {
+        method: 'POST',
+        headers: {
+          'Accept': 'application/json',
+          'X-Requested-With': 'fetch',
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: body.toString(),
+      });
+      if (!res.ok) return;
+      const payload = await res.json();
+      if (!payload || !payload.ok) return;
+      const saved = Boolean(payload.saved);
+      document.querySelectorAll(`[data-wishlist-toggle="${CSS.escape(productId)}"]`).forEach((el) => {
+        setButtonState(el, saved);
+      });
+      const wishlistPage = document.querySelector('[data-wishlist-page]');
+      if (wishlistPage && !saved) {
+        btn.closest('.product-card')?.remove();
+        const grid = wishlistPage.querySelector('[data-wishlist-grid]');
+        const empty = wishlistPage.querySelector('[data-wishlist-empty]');
+        if (grid && !grid.children.length) {
+          grid.hidden = true;
+          if (empty) empty.hidden = false;
+        }
       }
-      btn.setAttribute('aria-label', active
-        ? (btn.dataset.labelRemove || btn.getAttribute('aria-label') || 'Remove from wishlist')
-        : (btn.dataset.labelAdd || btn.getAttribute('aria-label') || 'Save to wishlist'));
-    });
-  };
-  buttons.forEach((btn) => btn.addEventListener('click', () => {
-    const id = String(btn.dataset.wishlistToggle);
-    saved = saved.includes(id) ? saved.filter((item) => item !== id) : [...saved, id];
-    write(saved);
-    sync();
+    } catch (error) {
+    } finally {
+      btn.disabled = false;
+    }
   }));
-  sync();
 });
 
 /* Product detail: size guide, copy link, WhatsApp share, variant preview */

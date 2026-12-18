@@ -14,7 +14,7 @@ $flashes = $data['flashes'] ?? get_flashes();
   <title><?= e($pageTitle) ?> — Fashionia</title>
   <link rel="stylesheet" href="assets/css/store.css">
 </head>
-<body<?= ($user && !$isAdmin) ? ' data-wishlist-user="' . (int) $user['user_id'] . '"' : '' ?>>
+<body<?= ($user && !$isAdmin) ? ' data-wishlist-user="' . (int) $user['user_id'] . '" data-csrf-token="' . e(csrf_token()) . '"' : '' ?>>
 <header class="store-header<?= $isAdmin ? ' store-header-admin' : '' ?>">
   <div class="store-nav">
     <a class="store-brand" href="index.php" aria-label="<?= e(t('header.home_aria')) ?>"><img src="img/logo-fashionia.svg" alt="Fashionia"></a>
@@ -35,6 +35,7 @@ $flashes = $data['flashes'] ?? get_flashes();
           <details class="account-menu">
             <summary><?= e(t('nav.account')) ?></summary>
             <div class="account-dropdown">
+              <a href="wishlist.php"><?= e(t('nav.wishlist')) ?></a>
               <a href="my_orders.php"><?= e(t('nav.my_orders')) ?></a>
               <a href="track_order.php"><?= e(t('nav.track_order')) ?></a>
               <a href="logout.php"><?= e(t('nav.logout')) ?></a>

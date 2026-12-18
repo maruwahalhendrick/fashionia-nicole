@@ -24,6 +24,7 @@ CREATE TABLE product_colors (color_id INTEGER PRIMARY KEY AUTOINCREMENT, product
 CREATE TABLE product_color_images (color_image_id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INT, color_name TEXT, image_name TEXT, sort_order INT DEFAULT 1);
 CREATE TABLE users (user_id INTEGER PRIMARY KEY AUTOINCREMENT, full_name TEXT, email TEXT UNIQUE, password TEXT, phone TEXT, role TEXT DEFAULT 'customer', created_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE vouchers (voucher_id INTEGER PRIMARY KEY AUTOINCREMENT, voucher_code TEXT UNIQUE, description TEXT, discount_type TEXT, discount_value REAL, minimum_purchase REAL DEFAULT 0, start_date TEXT, end_date TEXT, usage_limit INT, status TEXT DEFAULT 'active', created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE wishlists (wishlist_id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INT, product_id INT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(user_id, product_id));
 """
 con = sqlite3.connect(DB); con.executescript(schema)
 sql = (REPO / "database/db_sales_retail.sql").read_text()
@@ -116,6 +117,10 @@ try:
     _, _, h = req(guest, "/product_details.php?id=1"); t = tok(h)
     s, hd, _ = req(guest, "/add_to_cart.php", {"csrf_token": t, "product_id": "1", "quantity": "1"})
     check("guest add-to-cart redirected to customer login", s == 302 and hd.get("Location") == "login.php")
+    s_gw, hd_gw, _ = req(guest, "/wishlist.php")
+    check("guest wishlist page redirected to customer login", s_gw == 302 and hd_gw.get("Location") == "login.php")
+    s_gtw, hd_gtw, _ = req(guest, "/toggle_wishlist.php", {"csrf_token": t, "product_id": "1"})
+    check("guest wishlist toggle redirected to customer login", s_gtw == 302 and hd_gtw.get("Location") == "login.php")
 
     cu = client()
     _, _, h = req(cu, "/register.php"); t = tok(h)
@@ -149,6 +154,15 @@ try:
     women_names = [r["product_name"] for r in q("select product_name from products where category_id=1 and product_id<>1")]
     check("product detail has size guide, wishlist, WA share, copy link", 'data-size-guide-dialog' in hpd and 'data-wishlist-toggle' in hpd and 'data-wa-link' in hpd and 'data-copy-link' in hpd)
     check("product detail shows similar products", "Similar Products" in hpd and any(n in hpd for n in women_names))
+    tw = tok(hpd)
+    s_w1, _, _ = req(cu, "/toggle_wishlist.php", {"csrf_token": tw, "product_id": "1", "redirect": "wishlist.php"})
+    s_wp, _, hwp = req(cu, "/wishlist.php")
+    check("customer can save product to DB wishlist and view on wishlist.php", s_w1 == 302 and s_wp == 200 and "Elegant Women Outfit" in hwp and len(q("select * from wishlists where product_id=1")) == 1)
+    _, _, hpd_w = req(cu, "/product_details.php?id=1")
+    check("saved wishlist product renders active state on PDP", 'aria-pressed="true"' in hpd_w)
+    req(cu, "/toggle_wishlist.php", {"csrf_token": tw, "product_id": "1", "redirect": "wishlist.php"})
+    _, _, hwp2 = req(cu, "/wishlist.php")
+    check("customer can remove product from DB wishlist", "Elegant Women Outfit" not in hwp2 and len(q("select * from wishlists where product_id=1")) == 0)
     _, _, h = req(cu, "/product_details.php?id=1"); t = tok(h)
     s, hd, _ = req(cu, "/add_to_cart.php", {"csrf_token": t, "product_id": "1", "quantity": "1"})
     _, _, h = req(cu, "/cart.php")
@@ -161,13 +175,13 @@ try:
     check("cart has checkbox per item for selecting checkout items", len(cart_ids) == 2 and 'form="checkout_form"' in h)
     check("cart checkboxes are checked by default", 'data-cart-select-all checked' in h and re.search(r'form="checkout_form"\s+checked', h) is not None)
     check("cart shows selected variant and discounted price", "Size: S" in h and "Color: Black" in h and "212.500" in h)
-    check("cart shows product thumbnail", 'class="cart-thumb"' in h and "img/women1.jpeg" in h)
+    check("cart shows color-matched product thumbnail", 'class="cart-thumb"' in h and "img/women1_black.jpg" in h)
     s, hd, _ = req(cu, "/checkout.php", [("csrf_token", t)] + [("cart_item_ids[]", i) for i in cart_ids])
     check("checkout with selected cart items opens checkout", s == 302 and hd.get("Location") == "checkout.php")
     _, _, h = req(cu, "/checkout.php"); t = tok(h)
     check("checkout has radio payment_method + voucher_code field",
           'type="radio"' in h and 'name="payment_method"' in h and 'name="voucher_code"' in h and 'name="csrf_token"' in h)
-    check("checkout shows product thumbnail", 'class="cart-thumb"' in h and "img/women1.jpeg" in h)
+    check("checkout shows color-matched product thumbnail", 'class="cart-thumb"' in h and "img/women1_black.jpg" in h)
     order_ids = re.findall(r'name="cart_item_ids\[\]" value="(\d+)"', h)
     s, hd, _ = req(cu, "/place_order.php", [("csrf_token", t), ("recipient_name", "QA"), ("phone", "081234567890"),
                                             ("full_address", "Jl Uji"), ("city", "Sukabumi"),
@@ -367,6 +381,15 @@ try:
     c.commit(); c.close()
     _, _, h = req(ad, "/admin/products.php?edit=16"); t = tok(h)
     s, hd, _ = req(ad, "/admin/products.php", {"csrf_token": t, "action": "delete_gallery_image", "product_id": "16", "image_id": str(tmp_id)})
+    _, _, he1 = req(ad, "/admin/products.php?edit=1"); t_ci = tok(he1)
+    s_ciu, _, _ = post_file(ad, "/admin/products.php", [("csrf_token", t_ci), ("action", "upload_color_images"), ("product_id", "1"), ("color_name", "Navy")], ("color_images[]", "navy_extra.png", png_1x1, "image/png"))
+    ci_rows = q("select color_image_id, image_name from product_color_images where product_id=1 and color_name='Navy' order by color_image_id desc limit 1")
+    ci_added_id = ci_rows[0]["color_image_id"] if ci_rows else 0
+    ci_added_name = ci_rows[0]["image_name"] if ci_rows else ""
+    _, _, hp1_after = req(guest, "/product_details.php?id=1")
+    check("admin uploads per-color image and PDP reflects it", s_ciu == 302 and ci_added_id > 0 and ci_added_name in hp1_after and (REPO / "img" / ci_added_name).is_file())
+    s_cid, _, _ = req(ad, "/admin/products.php", {"csrf_token": t_ci, "action": "delete_color_image", "product_id": "1", "color_image_id": str(ci_added_id)})
+    check("admin deletes per-color image and cleans up file", s_cid == 302 and len(q("select * from product_color_images where color_image_id=?", (ci_added_id,))) == 0 and not (REPO / "img" / ci_added_name).is_file())
     check("delete_gallery_image removes row and file",
           s == 302 and len(q("select * from product_images where image_id=?", (tmp_id,))) == 0 and not tmp_img.exists())
     if tmp_img.exists():

@@ -120,5 +120,6 @@ return [
     'color_images' => $colorImages,
     'similar_products' => array_slice($similarProducts, 0, 4),
     'cart_count' => get_cart_count($conn, $user ? $user['user_id'] : null),
+    'wishlist_ids' => ($user && ($user['role'] ?? '') !== 'admin') ? get_user_wishlist_ids($conn, (int) $user['user_id']) : [],
     'flashes' => get_flashes(),
 ];
