@@ -33,6 +33,15 @@ if ($hasVariants) {
 $initialDeal = $sizeDeals[$firstSize] ?? ($sizeDeals[''] ?? ['original' => 0, 'final' => 0, 'promotion_name' => '', 'stock' => 0]);
 $hasDiscount = $initialDeal['final'] < $initialDeal['original'];
 $firstColor = $colorOptions !== [] ? (string) $colorOptions[0] : '';
+if ($product && !empty($product['image']) && $colorOptions !== []) {
+    $baseImgName = (string) $product['image'];
+    foreach ($colorOptions as $candColor) {
+        if (!empty($colorImages[$candColor]) && in_array($baseImgName, $colorImages[$candColor], true)) {
+            $firstColor = (string) $candColor;
+            break;
+        }
+    }
+}
 $selectedStock = $hasVariants ? (int) ($variantStocks[$firstSize] ?? 0) : ($product ? (int) $product['stock'] : 0);
 $totalStock = $hasVariants ? array_sum($variantStocks) : $selectedStock;
 $inStock = $totalStock > 0;
@@ -117,7 +126,7 @@ $shareMessage = $product ? t('catalog.share_query', [
             <fieldset class="variant-group">
               <div class="variant-legend-row">
                 <legend><?= e(t('catalog.choose_size')) ?></legend>
-                <button type="button" class="link-btn" data-size-guide-open><?= e(t('catalog.size_guide')) ?></button>
+                <?php if ($sizeChartType !== 'onesize'): ?><button type="button" class="link-btn" data-size-guide-open><?= e(t('catalog.size_guide')) ?></button><?php endif; ?>
               </div>
               <div class="variant-options">
                 <?php foreach ($sizeDeals as $size => $deal): ?>
@@ -149,7 +158,7 @@ $shareMessage = $product ? t('catalog.share_query', [
                   <label class="variant-pill">
                     <input type="radio" name="selected_color" value="<?= e($color) ?>"
                            data-color-images="<?= e((string) json_encode($mappedPaths, JSON_UNESCAPED_SLASHES)) ?>"
-                           <?= $index === 0 ? 'checked' : '' ?> required>
+                           <?= (string) $color === $firstColor ? 'checked' : '' ?> required>
                     <span class="swatch-dot" style="background:<?= e(color_swatch_hex((string) $color)) ?>"></span>
                     <span><?= e($color) ?></span>
                   </label>
@@ -167,21 +176,21 @@ $shareMessage = $product ? t('catalog.share_query', [
         <?php if (!$user): ?>
           <p class="field-note" style="margin-top:10px;"><?= e(t('catalog.guest_cart_note')) ?></p>
         <?php endif; ?>
-        <div class="pdp-actions">
-          <?php if ($canWishlist): ?>
-            <button type="button" class="btn btn-secondary<?= $isProductWishlisted ? ' active' : '' ?>" data-wishlist-toggle="<?= (int) $product['product_id'] ?>"
-                    data-label-add="<?= e(t('catalog.wishlist_add')) ?>" data-label-remove="<?= e(t('catalog.wishlist_remove')) ?>"
-                    aria-pressed="<?= $isProductWishlisted ? 'true' : 'false' ?>">
-              <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 20.5s-7.2-4.4-9.3-8.5C.8 8.6 2.7 5 6.2 5c2.1 0 3.7 1.1 4.6 2.6h2.4C14.1 6.1 15.7 5 17.8 5c3.5 0 5.4 3.6 3.5 7-2.1 4.1-9.3 8.5-9.3 8.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-              <span data-wishlist-label><?= e($isProductWishlisted ? t('catalog.wishlist_remove') : t('catalog.wishlist_add')) ?></span>
-            </button>
-          <?php endif; ?>
-          <a class="btn btn-secondary btn-wa" data-wa-link href="<?= e(whatsapp_url($shareMessage)) ?>" target="_blank" rel="noopener"><?= e(t('catalog.share_whatsapp')) ?></a>
-          <button type="button" class="btn btn-secondary" data-copy-link data-copied-label="<?= e(t('catalog.link_copied')) ?>"><?= e(t('catalog.copy_link')) ?></button>
-        </div>
       <?php else: ?>
         <button type="button" class="btn btn-secondary" disabled><?= e(t('catalog.out_of_stock')) ?></button>
       <?php endif; ?>
+      <div class="pdp-actions">
+        <?php if ($canWishlist): ?>
+          <button type="button" class="btn btn-secondary<?= $isProductWishlisted ? ' active' : '' ?>" data-wishlist-toggle="<?= (int) $product['product_id'] ?>"
+                  data-label-add="<?= e(t('catalog.wishlist_add')) ?>" data-label-remove="<?= e(t('catalog.wishlist_remove')) ?>"
+                  aria-pressed="<?= $isProductWishlisted ? 'true' : 'false' ?>">
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 20.5s-7.2-4.4-9.3-8.5C.8 8.6 2.7 5 6.2 5c2.1 0 3.7 1.1 4.6 2.6h2.4C14.1 6.1 15.7 5 17.8 5c3.5 0 5.4 3.6 3.5 7-2.1 4.1-9.3 8.5-9.3 8.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+            <span data-wishlist-label><?= e($isProductWishlisted ? t('catalog.wishlist_remove') : t('catalog.wishlist_add')) ?></span>
+          </button>
+        <?php endif; ?>
+        <a class="btn btn-secondary btn-wa" data-wa-link href="<?= e(whatsapp_url($shareMessage)) ?>" target="_blank" rel="noopener"><?= e(t('catalog.share_whatsapp')) ?></a>
+        <button type="button" class="btn btn-secondary" data-copy-link data-copied-label="<?= e(t('catalog.link_copied')) ?>"><?= e(t('catalog.copy_link')) ?></button>
+      </div>
 
       <p class="product-back"><a href="index.php">&larr; <?= e(t('catalog.back_shopping')) ?></a></p>
     </div>
@@ -197,6 +206,8 @@ $shareMessage = $product ? t('catalog.share_query', [
         <table class="size-guide-table">
           <thead><tr><th><?= e(t('catalog.size_guide_size')) ?></th><th><?= e(t('catalog.size_guide_foot')) ?></th></tr></thead>
           <tbody>
+            <tr><td>36</td><td>23</td></tr>
+            <tr><td>37</td><td>23,5</td></tr>
             <tr><td>38</td><td>24</td></tr>
             <tr><td>39</td><td>24,5</td></tr>
             <tr><td>40</td><td>25</td></tr>
@@ -237,7 +248,7 @@ $shareMessage = $product ? t('catalog.share_query', [
         <p class="eyebrow"><?= e(t('reviews.eyebrow')) ?></p>
         <h2><?= e(t('reviews.section_title')) ?> (<?= (int) $reviewSummary['count'] ?>)</h2>
       </div>
-      <?php if ((int) $reviewSummary['count'] > 0): ?>
+      <?php if ((int) $reviewSummary['count'] > 0 && $sizeChartType !== 'onesize'): ?>
         <div class="reviews-avg">
           <strong><?= number_format((float) $reviewSummary['avg_rating'], 1) ?> / 5.0</strong>
           <span class="review-stars"><?= str_repeat('★', (int) round((float) $reviewSummary['avg_rating'])) . str_repeat('☆', 5 - (int) round((float) $reviewSummary['avg_rating'])) ?></span>
@@ -276,6 +287,7 @@ $shareMessage = $product ? t('catalog.share_query', [
               <option value="1">★☆☆☆☆ (1)</option>
             </select>
           </div>
+          <?php if ($sizeChartType !== 'onesize'): ?>
           <div>
             <label for="review_fit"><?= e(t('reviews.fit_label')) ?></label>
             <select id="review_fit" name="fit_score" required>
@@ -284,6 +296,9 @@ $shareMessage = $product ? t('catalog.share_query', [
               <option value="large"><?= e(t('reviews.fit_large')) ?></option>
             </select>
           </div>
+          <?php else: ?>
+            <input type="hidden" name="fit_score" value="true">
+          <?php endif; ?>
         </div>
         <div>
           <label for="review_comment"><?= e(t('reviews.comment_label')) ?></label>
@@ -306,7 +321,7 @@ $shareMessage = $product ? t('catalog.share_query', [
                 <strong><?= e($rev['full_name']) ?></strong>
                 <span class="review-stars"><?= str_repeat('★', (int) $rev['rating']) . str_repeat('☆', 5 - (int) $rev['rating']) ?></span>
               </div>
-              <span class="badge"><?= e($fitLabels[(string) $rev['fit_score']] ?? $fitLabels['true']) ?></span>
+              <?php if ($sizeChartType !== 'onesize'): ?><span class="badge"><?= e($fitLabels[(string) $rev['fit_score']] ?? $fitLabels['true']) ?></span><?php endif; ?>
             </div>
             <p class="review-comment"><?= e($rev['comment']) ?></p>
             <p class="field-note"><?= e((string) $rev['created_at']) ?></p>

@@ -29,6 +29,9 @@ function color_swatch_hex(string $name): string {
         'grey' => '#8a8a8a', 'gray' => '#8a8a8a', 'abu' => '#8a8a8a', 'silver' => '#b9b9b9',
         'yellow' => '#e5c84b', 'kuning' => '#e5c84b', 'gold' => '#c9a24a',
         'purple' => '#7b5aa6', 'ungu' => '#7b5aa6', 'orange' => '#d9823b', 'oranye' => '#d9823b',
+        'dusty pink' => '#d8a1ad', 'sage' => '#9caf88', 'charcoal' => '#3d4045',
+        'mocha' => '#7a5c49', 'emerald' => '#1e6b52', 'champagne' => '#e8d6b9',
+        'light blue' => '#9ec1e6', 'sand' => '#d6c5a9', 'taupe' => '#9c8c7c',
     ];
     if (isset($map[$key])) {
         return $map[$key];
