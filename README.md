@@ -6,13 +6,14 @@ Fashionia is a web-based fashion store built with **native PHP 8 + MySQLi (Maria
 
 ### Customer storefront
 - Public catalog: guests can browse the home page and product detail pages without login
-- Home page with hero banner, search bar, category sections, and product grid
-- Product detail page with **S–XL size prices**, color choices, and quantity selector
-- Discounts from active promotions shown on the homepage with the crossed original price and the sale price
+- Home page with hero banner, search bar, category sections, and product grid (35 products across Women, Men, Shoes, Bags, and Accessories)
+- Catalog sorting (newest, lowest price, highest price, best seller), price range filter, and sold-count badges from non-cancelled orders
+- Product detail page with **per-size prices** (clothing S–XL, shoes EU 38–42, bags One Size/Medium, accessories One Size), color choices, quantity selector, and an image gallery (each product has at least one image; extra images show as thumbnails with previous/next buttons and keyboard arrows)
+- Discounts from active promotions shown on the homepage with the crossed original price and the sale price; promotions can target selected products or all products
 - Mock payment details: virtual account/bank account for Bank Transfer and a simulated QRIS QR code for E-Wallet
-- Shopping cart with quantity update and item removal (login required)
+- Shopping cart with product thumbnails, quantity update (total quantity across all variants of the same product cannot exceed stock), and item removal (login required)
 - Partial cart checkout: select only the items to order
-- Checkout with delivery address, payment method selection (COD, Bank Transfer, E-Wallet — simulated for local demo), and voucher codes (login required)
+- Checkout with product thumbnails, delivery address, payment method selection (COD, Bank Transfer, E-Wallet — simulated for local demo), and voucher cards/codes shown only at checkout (login required); voucher validation runs inside the order transaction
 - Order success page, order history, and order tracking with a visual progress stepper
 - Register, login, logout, and password reset flow; a new account is sent to the customer login page after registration
 - Bilingual interface in Indonesian (default) and English, with an ID/EN toggle on storefront and admin pages
@@ -21,7 +22,7 @@ Fashionia is a web-based fashion store built with **native PHP 8 + MySQLi (Maria
 - Separate admin login page at `/admin/login.php`; admin and customer logins are not shared
 - Full interface in Indonesian and English (same ID/EN toggle)
 - **Overview:** sales, profit, orders, low-stock, and customer metrics; recent orders; restock list
-- **Products:** add, edit, delete, image upload (JPEG/PNG/WebP, max 2 MB), S–XL size prices, and color options
+- **Products:** add, edit, delete, main image upload plus multiple extra gallery images (JPEG/PNG/WebP, max 2 MB), delete each gallery image individually, size prices (free size labels are kept when editing), and color options
 - **Orders:** search and filter, item details, delivery address, payment and order status updates, automatic restock when an order is cancelled
 - **Delivery:** shipping status updates (Processing, Shipped, Delivered)
 - **Inventory:** stock summary, low/out-of-stock filters, quick stock update with negative stock blocked
@@ -58,7 +59,7 @@ fashionia/
 ├── assets/css/, assets/js/        # Design tokens, store CSS, admin CSS, UI scripts
 ├── config/                        # Database connection and app settings
 ├── includes/                      # Bootstrap, auth, CSRF, flash, formatting, cart, voucher, pricing, payment helpers
-├── database/                      # SQL dump (v3), migration scripts
+├── database/                      # SQL dump (v6), migration scripts v2–v6
 ├── docs/                          # User guide PDF
 ├── img/                           # Product images and logo
 ├── tools/                         # Automated verification scripts
@@ -84,7 +85,7 @@ fashionia/
 3. Open `http://localhost/phpmyadmin`.
 4. Prepare the database:
    - **Fresh database:** create a database named `db_sales_retail` (collation `utf8mb4_general_ci`), open the **Import** tab, and import `database/db_sales_retail.sql`.
-   - **Existing database with data to keep:** back up first (Export), then import `database/migration_v2.sql` and `database/migration_v3.sql` into `db_sales_retail`. Do not import the full dump over existing data.
+   - **Existing database with data to keep:** back up first (Export), then import `database/migration_v2.sql`, `database/migration_v3.sql`, `database/migration_v4.sql`, `database/migration_v5.sql`, and `database/migration_v6.sql` into `db_sales_retail`. Do not import the full dump over existing data.
 5. Check `config/database.php`. Default XAMPP settings are `localhost`, user `root`, empty password, database `db_sales_retail`. Environment variables `DB_HOST`, `DB_USER`, `DB_PASS`, and `DB_NAME` can override them.
 6. Open `http://localhost/fashionia/`.
 
@@ -102,12 +103,13 @@ The project includes an end-to-end verification script that starts a local PHP s
 python3 tools/verify.py
 ```
 
-Expected result: **53 checks, 0 failed**, with zero PHP errors in the server log.
+Expected result: **66 checks, 0 failed**, with zero PHP errors in the server log.
 
 The script runs on Linux/CLI and uses `tools/shim.php` (an SQLite compatibility layer) when PHP's `mysqli` extension is not available. On XAMPP/MariaDB, do a short manual smoke test: browse the catalog as a guest, register/login, toggle ID/EN, search a product, pick a size and color, add two different products to the cart, checkout with `WELCOME10`, confirm both stocks decrease, login at `admin/login.php`, and open all admin pages without errors.
 
 ## Documentation
 
+- `DOKUMENTASI_PROJECT.md` — detailed project documentation (Indonesian)
 - `docs/Fashionia_Project_Update_and_User_Guide_EN.pdf` — plain-language project update and user guide
 - `README.md` — setup, features, and verification guide
 

@@ -1,0 +1,542 @@
+# Dokumentasi Project Fashionia
+
+Dokumen ini menjelaskan keseluruhan project **Fashionia**, aplikasi e-commerce fashion berbasis PHP native dan MySQL/MariaDB. Dokumen mencakup tujuan, arsitektur, struktur folder, database, fitur, aturan bisnis, alur pengguna, keamanan, cara menjalankan, dan cara verifikasi.
+
+---
+
+## 1. Ringkasan Project
+
+Fashionia adalah toko fashion online dengan dua area utama:
+
+1. **Storefront (publik dan customer)**
+   - Pengunjung tanpa login dapat melihat katalog dan detail produk.
+   - Customer dapat mendaftar, login, mengelola keranjang, checkout, memakai voucher, memilih metode pembayaran simulasi, melihat riwayat pesanan, dan melacak pesanan.
+2. **Admin panel**
+   - Admin login lewat halaman terpisah.
+   - Admin mengelola produk, gambar galeri, varian ukuran dan warna, stok, pesanan, pengiriman, promosi, voucher, pelanggan, serta laporan penjualan dan laba.
+
+Project dibuat untuk kebutuhan skripsi, sehingga pembayaran bersifat **simulasi** dan tidak terhubung ke payment gateway nyata.
+
+---
+
+## 2. Teknologi
+
+- **PHP 8.2+ native** dengan ekstensi `mysqli`
+- **MariaDB / MySQL** (kompatibel dengan XAMPP)
+- **HTML5, CSS3, JavaScript vanilla**
+- **Arsitektur 3 lapis:** entry point → controller → view
+- **Git** untuk version control
+- **Python 3** untuk skrip verifikasi otomatis (`tools/verify.py`)
+
+Tidak memakai framework PHP, Composer, atau build tool frontend. Semua kode dapat dijalankan langsung di XAMPP.
+
+---
+
+## 3. Struktur Folder
+
+```text
+fashionia-nicole/
+├── index.php, login.php, register.php, ...   # Entry point storefront
+├── cart.php, checkout.php, place_order.php   # Entry point keranjang & pesanan
+├── update_cart.php, add_to_cart.php, ...     # Action handler POST
+├── admin/                                    # Entry point admin panel
+├── app/controllers/                          # Logika halaman storefront & auth
+│   └── admin/                                # Logika halaman admin
+├── views/
+│   ├── store/                                # Template storefront
+│   ├── admin/                                # Template admin
+│   └── layouts/                              # Header, footer, sidebar admin
+├── assets/
+│   ├── css/                                  # store.css, admin.css, tokens
+│   └── js/                                   # app.js, vendor QR code
+├── config/                                   # Koneksi database & konfigurasi app
+├── includes/                                 # Bootstrap, auth, CSRF, flash, i18n, helper
+├── database/
+│   ├── db_sales_retail.sql                   # Dump lengkap database (versi terbaru)
+│   ├── migration_v2.sql                      # Migrasi varian ukuran & warna
+│   ├── migration_v3.sql                      # Migrasi harga per ukuran
+│   ├── migration_v4.sql                      # Promosi per produk & galeri demo
+│   ├── migration_v5.sql                      # 20 produk baru + galeri + promo
+│   └── migration_v6.sql                      # Konversi label ukuran natural (One Size, Medium, 38–42)
+├── docs/                                     # PDF user guide
+├── img/                                      # Gambar produk, logo, banner
+├── tools/
+│   ├── verify.py                             # Verifikasi otomatis end-to-end
+│   └── shim.php                              # Lapisan kompatibilitas SQLite untuk test
+├── DOKUMENTASI_PROJECT.md                    # Dokumen ini
+└── README.md                                 # Panduan singkat setup & fitur
+```
+
+### Aturan arsitektur
+
+- **Entry point** (`*.php`, `admin/*.php`) hanya memuat controller.
+- **Controller** (`app/controllers/`) berisi logika halaman dan query database.
+- **View** (`views/`) hanya menampilkan data. View tidak menjalankan query SQL.
+- Semua query memakai **prepared statement** (`mysqli_prepare`).
+- Semua form POST memakai `csrf_field()` dan diverifikasi dengan `verify_csrf_or_redirect()`.
+- Semua output HTML di-escape dengan helper `e()`.
+
+---
+
+## 4. Database
+
+Nama database default: `db_sales_retail`.
+
+### Tabel utama
+
+| Tabel | Fungsi |
+|---|---|
+| `categories` | Kategori produk: Women, Men, Shoes, Bags, Accessories |
+| `products` | Data produk: nama, deskripsi, harga, HPP, stok, gambar utama |
+| `product_images` | Gambar galeri tambahan per produk |
+| `product_variants` | Harga per label ukuran (bebas, mis. S–XL, 38–42, One Size, Medium) |
+| `product_colors` | Pilihan warna per produk |
+| `promotions` | Promosi diskon, bisa untuk produk tertentu atau semua produk |
+| `vouchers` | Kode voucher dengan tipe persentase atau potongan tetap |
+| `users` | Akun customer dan admin (role dipisah) |
+| `carts` | Keranjang milik customer |
+| `cart_items` | Item keranjang: produk, jumlah, ukuran, warna |
+| `addresses` | Alamat pengiriman per pesanan |
+| `orders` | Header pesanan: nomor order, voucher, diskon, total, status |
+| `order_items` | Detail produk dalam pesanan beserta harga dan HPP saat transaksi |
+| `payments` | Data pembayaran simulasi |
+| `banners` | Banner promosi (bila digunakan) |
+
+### Relasi penting
+
+- `products.category_id` → `categories.category_id`
+- `product_images.product_id` → `products.product_id`
+- `product_variants.product_id` → `products.product_id`
+- `product_colors.product_id` → `products.product_id`
+- `promotions.product_id` → `products.product_id` (boleh `NULL` untuk semua produk)
+- `cart_items.cart_id` → `carts.cart_id`
+- `cart_items.product_id` → `products.product_id`
+- `orders.user_id` → `users.user_id`
+- `orders.address_id` → `addresses.address_id`
+- `order_items.order_id` → `orders.order_id`
+- `order_items.product_id` → `products.product_id`
+- `payments.order_id` → `orders.order_id`
+
+### Isi data saat ini
+
+- **35 produk** di 5 kategori:
+  - Women: 10 produk
+  - Men: 8 produk
+  - Shoes: 7 produk
+  - Bags: 6 produk
+  - Accessories: 4 produk
+- Setiap produk memiliki:
+  - 1 gambar utama
+  - 1 gambar galeri tambahan
+  - Varian ukuran sesuai jenis produk:
+    - Pakaian wanita/pria (ID 16–26): S, M, L, XL
+    - Sepatu (ID 27–30): 38–42
+    - Tas (ID 31–33): One Size atau Medium
+    - Aksesori (ID 34–35): One Size
+  - 2–3 pilihan warna
+- **16 promosi aktif** untuk sebagian produk (tidak semua produk diskon).
+- **2 voucher demo:** `WELCOME10` dan `HEMAT25K`.
+
+### Produk baru (ID 16–35)
+
+| ID | Kategori | Produk | Harga dasar | Promo |
+|---|---|---|---|---|
+| 16 | Women | Floral Midi Dress | Rp 275.000 | 15% |
+| 17 | Women | Linen Blend Blouse | Rp 195.000 | Potongan Rp 30.000 |
+| 18 | Women | Tailored Women Blazer | Rp 385.000 | 15% |
+| 19 | Women | Pleated Midi Skirt | Rp 215.000 | - |
+| 20 | Women | Ribbed Knit Cardigan | Rp 185.000 | - |
+| 21 | Women | Satin Wrap Set | Rp 320.000 | - |
+| 22 | Men | Oxford Cotton Shirt | Rp 245.000 | 15% |
+| 23 | Men | Heavyweight Crew T-Shirt | Rp 135.000 | Potongan Rp 30.000 |
+| 24 | Men | Bomber Men Jacket | Rp 395.000 | - |
+| 25 | Men | Slim Chino Pants | Rp 225.000 | - |
+| 26 | Men | Pique Polo Shirt | Rp 175.000 | - |
+| 27 | Shoes | Canvas Low Sneakers | Rp 265.000 | 15% |
+| 28 | Shoes | Leather Penny Loafers | Rp 345.000 | Potongan Rp 30.000 |
+| 29 | Shoes | Comfort Strap Sandals | Rp 185.000 | - |
+| 30 | Shoes | Suede Ankle Boots | Rp 425.000 | - (stok habis) |
+| 31 | Bags | Structured Tote Bag | Rp 315.000 | 15% |
+| 32 | Bags | Mini Sling Bag | Rp 195.000 | Potongan Rp 30.000 |
+| 33 | Bags | Everyday Backpack | Rp 275.000 | - |
+| 34 | Accessories | Minimalist Wrist Watch | Rp 295.000 | - |
+| 35 | Accessories | Classic Baseball Cap | Rp 115.000 | - |
+
+Untuk pakaian dan sepatu, harga per ukuran naik Rp 10.000 dari ukuran terkecil. Tas dan aksesori memakai satu harga dasar. HPP setiap produk sekitar 62% dari harga jual, sehingga margin di atas batas minimal 5%.
+
+### Migrasi database
+
+- **Database baru:** impor `database/db_sales_retail.sql`.
+- **Database lama yang sudah berisi data:** backup dulu, lalu impor berurutan:
+  1. `database/migration_v2.sql`
+  2. `database/migration_v3.sql`
+  3. `database/migration_v4.sql`
+  4. `database/migration_v5.sql`
+  5. `database/migration_v6.sql` (hanya untuk database yang sudah pernah menjalankan v5 versi lama)
+
+`migration_v5.sql` memakai `INSERT IGNORE` dan ID eksplisit, sehingga aman dijalankan ulang tanpa menggandakan data. `migration_v6.sql` mengubah kolom ukuran menjadi `varchar(20)` dan mengganti varian produk 27–35 agar memakai label natural.
+
+---
+
+## 5. Aturan Bisnis
+
+### Harga, HPP, dan margin
+
+- Setiap produk memiliki `price` (harga jual) dan `cost_price` (HPP).
+- Harga jual wajib lebih besar dari HPP dan minimal 5% di atas HPP.
+- Aturan ini dicek saat admin membuat atau mengubah produk.
+- Harga per ukuran juga harus memenuhi margin minimal 5%.
+
+### Promosi
+
+- Promosi aktif ditampilkan otomatis di katalog dan detail produk.
+- Promosi dapat dibatasi ke produk tertentu (`promotions.product_id`) atau semua produk (`NULL`).
+- Jika beberapa promosi cocok untuk satu produk, sistem memilih **satu promo terbaik**. Promosi tidak ditumpuk.
+- Harga coret (harga asli) dan harga promo ditampilkan di kartu produk dan detail produk.
+- Promosi saat ini hanya berlaku untuk sebagian produk.
+
+### Voucher
+
+- Voucher hanya ditampilkan di halaman **checkout**, berupa kartu pilihan yang bisa diklik untuk mengisi kolom kode voucher.
+- Voucher tidak ditampilkan di beranda, detail produk, atau keranjang.
+- Voucher dihitung dari subtotal setelah promo produk.
+- Voucher memiliki minimum belanja, tanggal aktif, status, dan batas pemakaian.
+- Validasi voucher dijalankan **di dalam transaksi database** saat pesanan dibuat, untuk mencegah kuota voucher terpakai ganda.
+- Jika voucher tidak valid, transaksi dibatalkan dan customer kembali ke checkout.
+
+### Stok
+
+- Stok produk dikurangi saat pesanan berhasil dibuat.
+- Pengurangan stok memakai kondisi `stock >= quantity` agar tidak menjadi negatif.
+- Saat customer menambah produk ke keranjang, total quantity semua varian produk yang sama tidak boleh melebihi stok.
+- Saat customer mengubah quantity di keranjang, aturan yang sama berlaku: total quantity semua varian produk yang sama tidak boleh melebihi stok.
+- Jika pesanan dibatalkan admin, stok produk dikembalikan otomatis.
+
+### Status pesanan dan pembayaran
+
+- **COD:** status pesanan `Pending`, status pembayaran `Pending`. Pembayaran menjadi `Paid` saat pesanan `Delivered`.
+- **Bank Transfer:** simulasi langsung `Paid`.
+- **E-Wallet:** simulasi langsung `Paid`.
+- Pesanan `Cancelled` tidak dihitung dalam laporan penjualan dan laba.
+
+### Laporan penjualan dan laba
+
+- Hanya menghitung pesanan dengan status pembayaran `Paid` dan status pesanan bukan `Cancelled`.
+- Omzet dihitung dari total pesanan.
+- HPP dihitung dari `order_items.cost_price` yang disimpan saat transaksi.
+- Laba = omzet − HPP.
+- Margin = laba / omzet.
+
+---
+
+## 6. Fitur Storefront
+
+### 6.1 Beranda / Katalog
+
+- Hero banner dan navigasi kategori.
+- Pencarian produk berdasarkan nama dan deskripsi.
+- **Live search suggestion** di header toko.
+- Beranda default menampilkan produk per kategori (gaya Uniqlo).
+- **Urutkan:** Default (per kategori), Terbaru, Harga terendah, Harga tertinggi, Terlaris.
+- **Filter harga:** harga minimum dan harga maksimum.
+- Filter dan urutan tetap mempertahankan `category` dan `search` yang aktif.
+- Saat sort atau filter harga aktif, katalog menampilkan satu grid hasil global yang sudah terurut.
+- Kartu produk menampilkan:
+  - Gambar utama
+  - Nama produk
+  - Harga normal atau harga coret + harga promo
+  - Badge promosi
+  - Badge jumlah terjual (`N terjual`) bila produk pernah terjual
+  - Badge stok menipis atau stok habis
+- Jumlah terjual dihitung dari `order_items` untuk pesanan yang bukan `Cancelled`.
+
+### 6.2 Detail Produk
+
+- Galeri multi-gambar:
+  - Gambar utama
+  - Strip thumbnail di bawah gambar
+  - Klik thumbnail untuk mengganti gambar utama
+  - Tombol sebelumnya/berikutnya
+  - Navigasi keyboard panah kiri/kanan
+- Pilihan ukuran sesuai jenis produk (S–XL untuk pakaian, 38–42 untuk sepatu, One Size/Medium untuk tas dan aksesori) dengan harga masing-masing.
+- Pilihan warna.
+- Harga promo dan badge promosi mengikuti ukuran yang dipilih.
+- Input jumlah dengan batas maksimal stok.
+- Tombol tambah ke keranjang (wajib login untuk melanjutkan).
+- Jika stok 0, tombol tambah ke keranjang dinonaktifkan.
+
+### 6.3 Keranjang
+
+- Wajib login.
+- Menampilkan thumbnail produk di samping nama produk.
+- Menampilkan varian ukuran dan warna.
+- Menampilkan harga asli dan harga promo bila ada.
+- Ubah quantity dengan validasi total stok semua varian produk yang sama.
+- Hapus item dari keranjang.
+- Checkbox per item untuk **checkout sebagian**: hanya item yang dicentang yang masuk checkout.
+- Total belanja dan total item terpilih.
+
+### 6.4 Checkout
+
+- Wajib login.
+- Menampilkan ringkasan pesanan dengan thumbnail produk.
+- Form alamat pengiriman: nama penerima, telepon, alamat lengkap, kota.
+- Pilihan metode pembayaran: COD, Bank Transfer, E-Wallet.
+- Kartu voucher yang bisa diklik untuk mengisi kode voucher.
+- Input kode voucher manual.
+- Tombol buat pesanan menampilkan total saat ini.
+
+### 6.5 Pembayaran Simulasi
+
+- **Bank Transfer**
+  - Menampilkan nomor Virtual Account mock: `8808` + 10 digit terakhir nomor order.
+  - Menampilkan rekening mock `1234567890` a.n. `PT Fashionia Indonesia`.
+- **E-Wallet**
+  - Menampilkan QR code mock QRIS.
+  - Payload QR: `FASHIONIA-QRIS|ORDER=<nomor>|TOTAL=<total>|TYPE=DYNAMIC`.
+  - QR dibuat di browser memakai library lokal `assets/js/vendor/qrcode.min.js`.
+- **COD**
+  - Pesanan dibuat dengan status `Pending`.
+  - Pembayaran menjadi `Paid` saat admin menandai pesanan `Delivered`.
+
+Helper pembayaran ada di `includes/payment_helper.php`:
+- `mock_va_number()`
+- `mock_bank_account_number()`
+- `mock_qr_payload()`
+
+### 6.6 Pesanan Customer
+
+- Halaman sukses pesanan.
+- Riwayat pesanan (`my_orders.php`).
+- Lacak pesanan (`track_order.php`) dengan stepper status.
+- Detail pembayaran mock sesuai metode yang dipilih.
+
+### 6.7 Akun dan Autentikasi
+
+- Register customer.
+- Login customer di `login.php`.
+- Login admin di `admin/login.php`.
+- Login customer dan admin dipisah; halaman login menolak role yang salah.
+- Logout.
+- Lupa password dan reset password.
+- Setelah register, customer diarahkan ke halaman login customer dengan email terisi.
+
+### 6.8 Bahasa
+
+- Bahasa default: Indonesia.
+- Toggle ID/EN di storefront dan admin.
+- Semua teks ada di `includes/translations.php`.
+- Pilihan bahasa disimpan di session.
+- Bisa juga lewat query `?lang=en` atau `?lang=id`.
+
+---
+
+## 7. Fitur Admin Panel
+
+Admin login lewat `/admin/login.php`. Menu admin:
+
+### 7.1 Dashboard
+
+- Ringkasan omzet, laba, jumlah pesanan, pelanggan, dan stok menipis.
+- Daftar pesanan terbaru.
+- Daftar produk yang perlu restock.
+
+### 7.2 Produk
+
+- Tambah produk baru.
+- Edit produk.
+- Hapus produk (ditolak jika produk sudah ada di riwayat pesanan).
+- Upload gambar utama.
+- Upload **multiple gambar galeri** (`gallery_images[]`).
+- Validasi file gambar:
+  - MIME asli: JPEG, PNG, WebP
+  - Ukuran maksimal 2 MB per file
+  - Nama file aman: `prod_<random>.<ext>`
+- Saat mode edit, thumbnail galeri ditampilkan dengan tombol hapus per foto.
+- Hapus gambar galeri memakai action `delete_gallery_image`:
+  - Menghapus baris `product_images` milik produk terkait
+  - Menghapus file fisik jika tidak dipakai produk lain
+- Atur harga per ukuran. Saat mengedit produk, label ukuran yang sudah ada dipertahankan (mis. One Size atau Medium).
+- Atur pilihan warna.
+- Atur stok, harga, dan HPP dengan validasi margin minimal 5%.
+
+### 7.3 Pesanan
+
+- Cari dan filter pesanan.
+- Lihat detail item, alamat, dan pembayaran.
+- Ubah status pesanan dan status pembayaran.
+- Pembatalan pesanan mengembalikan stok produk.
+
+### 7.4 Pengiriman
+
+- Update status pengiriman: Processing, Shipped, Delivered.
+- Pesanan COD menjadi `Paid` saat `Delivered`.
+
+### 7.5 Inventaris
+
+- Ringkasan stok.
+- Filter stok menipis dan stok habis.
+- Update stok cepat.
+- Stok negatif ditolak.
+
+### 7.6 Penjualan & Laba
+
+- Filter rentang tanggal.
+- Omzet, HPP, laba, dan margin.
+- Tabel per pesanan.
+- Tampilan cetak.
+- Hanya menghitung pesanan `Paid` dan bukan `Cancelled`.
+
+### 7.7 Marketing
+
+- Buat, aktif/nonaktifkan, dan hapus promosi.
+- Promosi bisa untuk semua produk atau produk tertentu.
+- Buat dan kelola voucher.
+
+### 7.8 Pelanggan
+
+- Daftar customer.
+- Total pesanan dan total belanja per customer.
+
+### 7.9 Lihat Toko
+
+- Preview storefront saat login sebagai admin.
+- Header admin memiliki tombol kembali ke admin panel.
+
+---
+
+## 8. Alur Utama
+
+### 8.1 Alur belanja customer
+
+1. Customer membuka katalog tanpa login.
+2. Customer mencari, memfilter harga, atau mengurutkan produk.
+3. Customer membuka detail produk, melihat galeri, memilih ukuran dan warna.
+4. Customer menambah produk ke keranjang (diarahkan login bila belum login).
+5. Di keranjang, customer memilih item yang ingin di-checkout.
+6. Di checkout, customer mengisi alamat, memilih metode pembayaran, dan memilih voucher (opsional).
+7. Sistem memvalidasi voucher di dalam transaksi.
+8. Sistem membuat alamat, pesanan, item pesanan, pembayaran, mengurangi stok, dan mengosongkan item keranjang yang dipilih.
+9. Customer melihat halaman sukses dengan detail pembayaran mock.
+10. Admin memproses pesanan dan mengubah status pengiriman.
+11. Customer dapat melacak pesanan di halaman lacak pesanan.
+
+### 8.2 Alur checkout sebagian
+
+1. Customer mencentang hanya beberapa item di keranjang.
+2. Hanya item terpilih yang masuk checkout.
+3. Setelah pesanan dibuat, item yang tidak dipilih tetap ada di keranjang.
+
+### 8.3 Alur promosi
+
+1. Admin membuat promosi untuk produk tertentu.
+2. Katalog dan detail produk mengambil promosi aktif.
+3. Sistem memilih satu promo terbaik per produk.
+4. Harga coret dan harga promo ditampilkan.
+
+### 8.4 Alur voucher
+
+1. Admin membuat voucher dengan kode, tipe diskon, nilai, minimum belanja, tanggal, dan kuota.
+2. Voucher aktif tampil sebagai kartu di checkout.
+3. Customer klik kartu atau mengetik kode.
+4. Saat pesanan dibuat, sistem memvalidasi voucher di dalam transaksi.
+5. Diskon dihitung dari subtotal setelah promo produk.
+6. Total pesanan = subtotal − diskon voucher.
+
+### 8.5 Alur pembayaran simulasi
+
+1. Customer memilih metode pembayaran.
+2. Jika Bank Transfer, halaman sukses menampilkan VA mock dan rekening mock.
+3. Jika E-Wallet, halaman sukses menampilkan QR code mock QRIS.
+4. Jika COD, pesanan berstatus `Pending` sampai admin menandai `Delivered`.
+
+---
+
+## 9. Keamanan
+
+- **Prepared statements** untuk semua query yang memakai input.
+- **CSRF token** di semua form POST dan diverifikasi di server.
+- **Output escaping** dengan `e()` untuk mencegah XSS.
+- **Password hashing** dengan `password_hash()` dan `password_verify()`.
+- **Session regeneration** setelah login.
+- Cookie session memakai `HttpOnly` dan `SameSite=Lax`.
+- **Role check** untuk halaman customer dan admin.
+- **Upload validation** berdasarkan MIME asli dan ukuran file.
+- **Nama file upload acak** agar tidak bisa ditebak.
+- **Error PHP tidak ditampilkan** secara default; aktif hanya jika `APP_DEBUG=1`.
+- **Transaksi database** untuk pembuatan pesanan, pengurangan stok, dan validasi voucher.
+- **Pembatalan pesanan** mengembalikan stok dalam transaksi.
+
+---
+
+## 10. Konfigurasi dan Menjalankan di XAMPP
+
+1. Letakkan folder project di `C:\xampp\htdocs\fashionia`.
+2. Jalankan **Apache** dan **MySQL** dari XAMPP Control Panel.
+3. Buka `http://localhost/phpmyadmin`.
+4. Buat database `db_sales_retail` dengan collation `utf8mb4_general_ci`.
+5. Impor `database/db_sales_retail.sql`.
+6. Periksa `config/database.php`:
+   - Default XAMPP: host `localhost`, user `root`, password kosong, database `db_sales_retail`.
+   - Bisa dioverride lewat environment variable `DB_HOST`, `DB_USER`, `DB_PASS`, `DB_NAME`.
+7. Buka `http://localhost/fashionia/`.
+8. Login admin lewat `http://localhost/fashionia/admin/login.php`.
+
+Untuk database yang sudah berisi data, jangan impor dump penuh. Impor file migrasi `v2` sampai `v6` secara berurutan setelah backup.
+
+---
+
+## 11. Verifikasi Otomatis
+
+Project memiliki skrip verifikasi end-to-end:
+
+```bash
+python3 tools/verify.py
+```
+
+Hasil yang diharapkan saat ini: **71 checks, FAILED 0**, tanpa error PHP di log server.
+
+Skrip ini:
+- Membuat database uji sementara dari `database/db_sales_retail.sql`.
+- Menjalankan server PHP lokal.
+- Menguji alur guest, customer, dan admin.
+- Menguji katalog, pencarian, sorting, filter harga, jumlah terjual, galeri, keranjang, checkout, voucher, pembayaran mock, pesanan, pembatalan, dan halaman admin.
+- Menguji validasi stok lintas varian di `update_cart.php`.
+- Menguji validasi voucher di dalam transaksi.
+- Menguji hapus gambar galeri per foto.
+- Memastikan tidak ada error PHP di log server.
+
+Di Linux, skrip memakai `tools/shim.php` sebagai lapisan kompatibilitas SQLite bila ekstensi `mysqli` tidak tersedia. Di XAMPP/MariaDB, lakukan smoke test manual singkat:
+
+1. Buka katalog sebagai guest.
+2. Cari produk dan coba sorting/filter harga.
+3. Buka detail produk, coba galeri dan prev/next.
+4. Register dan login customer.
+5. Tambah dua produk berbeda ke keranjang.
+6. Checkout dengan `WELCOME10`.
+7. Pastikan stok berkurang.
+8. Login admin di `admin/login.php`.
+9. Buka semua halaman admin tanpa error.
+10. Coba upload dan hapus gambar galeri produk.
+
+---
+
+## 12. Catatan Pengembangan
+
+- Semua teks UI baru harus ditambahkan ke `includes/translations.php` untuk bahasa ID dan EN.
+- Semua form POST baru wajib memakai `csrf_field()` dan `verify_csrf_or_redirect()`.
+- Semua query baru wajib memakai prepared statement.
+- Semua output baru wajib memakai `e()`.
+- Jangan mengubah kontrak `$data` yang sudah dipakai view tanpa mengecek semua view terkait.
+- Setelah perubahan, jalankan `php -l` pada file yang diubah dan `python3 tools/verify.py`.
+- Gambar produk baru disimpan di `img/` dengan format JPEG/PNG/WebP.
+- Jika menambah produk lewat admin, gambar galeri bisa diunggah multiple sekaligus.
+
+---
+
+## 13. Status Repository
+
+- Repo GitHub: `https://github.com/maruwahalhendrick/fashionia-nicole`
+- Branch utama: `main`
+- Folder `docs/` hanya berisi PDF user guide.
+- Perubahan terbaru (fitur production-level, 20 produk baru, dokumentasi ini) perlu di-commit dan di-push bila diinginkan.
