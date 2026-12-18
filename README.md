@@ -3,7 +3,8 @@
 **Author:** Nicole  
 **Project Type:** Undergraduate Thesis Project (Information Systems, International Program)  
 **Baseline Version:** v13 (Commit `668c56c`)  
-**Technology Stack:** PHP 8.2+ (Native MySQLi), MariaDB 10.4+, HTML5, CSS3, Vanilla JavaScript
+**Technology Stack:** PHP 8.2+ (Native MySQLi), MariaDB 10.4+, HTML5, CSS3, Vanilla JavaScript  
+**Development Environment:** Windows 10/11, XAMPP (Apache and MariaDB), Microsoft Edge and Google Chrome
 
 ## 1. Overview
 
@@ -62,7 +63,7 @@ fashionia-nicole/
 └── CHANGELOG.md                          # Version history from v1 to v13
 ```
 
-## 5. Local Installation (XAMPP / MariaDB)
+## 5. Local Installation (Windows, XAMPP, and MariaDB)
 
 1. Place the project folder inside `C:\xampp\htdocs\fashionia`.
 2. Start **Apache** and **MySQL** (MariaDB) from the XAMPP Control Panel.
@@ -71,7 +72,7 @@ fashionia-nicole/
    - **Fresh installation:** Import `database/db_sales_retail.sql` into `db_sales_retail`. This dump already includes all 19 tables and updates through v13.
    - **Upgrade from an older database:** Back up the database first, then run the missing files in order from `database/migration_v2.sql` through `database/migration_v13.sql`.
 5. Verify credentials in `config/database.php` (default XAMPP values: host `localhost`, user `root`, empty password, database `db_sales_retail`).
-6. Open `http://localhost/fashionia/` for the storefront or `http://localhost/fashionia/admin/login.php` for the admin panel.
+6. Open `http://localhost/fashionia/` (storefront) or `http://localhost/fashionia/admin/login.php` (admin panel) in **Microsoft Edge** or **Google Chrome**.
 
 ### Seeded Demo Vouchers
 - `WELCOME10`: 10% discount with a minimum purchase of Rp 150.000.
@@ -81,11 +82,15 @@ fashionia-nicole/
 
 The repository includes an automated end-to-end verification script that tests storefront flows, stock deductions, vouchers, reviews, wishlist persistence, and admin CRUD operations.
 
-```bash
-python3 tools/verify.py
+Run the command below from Windows PowerShell or Command Prompt (ensure PHP and Python 3 are in the Windows `PATH`, or use `py tools/verify.py`):
+
+```powershell
+python tools/verify.py
 ```
 
 Expected output at baseline `668c56c`: **114 checks passed, 0 failed, and 0 PHP errors.**
+
+Manual browser verification was performed on **Windows** using **Microsoft Edge** and **Google Chrome** against the local XAMPP server.
 
 ## 7. Documentation Index
 

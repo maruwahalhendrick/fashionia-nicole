@@ -3,7 +3,8 @@
 **Author:** Nicole  
 **Program:** Undergraduate Information Systems (International Class)  
 **System Version:** v13 (Commit `668c56c`)  
-**Database Engine:** MariaDB 10.4+ / MySQL (`db_sales_retail`, 19 tables)
+**Database Engine:** MariaDB 10.4+ / MySQL (`db_sales_retail`, 19 tables)  
+**Target Environment:** Windows 10/11, XAMPP (Apache + PHP 8.2+ + MariaDB), Microsoft Edge and Google Chrome
 
 ## 1. System Purpose and Academic Scope
 
@@ -26,7 +27,19 @@ The application implements a strict three-layer architecture to keep maintenance
 | Presentation Layer | `views/store/`, `views/admin/`, `views/layouts/` | Outputs escaped HTML using `e()` and translation keys via `t()`. |
 | Shared Services | `includes/` | Provides authentication, CSRF tokens, flash messages, formatting, pricing, cart, voucher, payment, and i18n helpers. |
 
-Database queries never appear inside view templates. Business rules such as promotion matching, voucher validation, and stock deduction are centralized in `includes/pricing.php`, `includes/voucher.php`, and `includes/order_helper.php`.
+Database queries never appear inside view templates.
+
+### 2.1 Development and Runtime Environment
+
+| Component | Specification |
+| :--- | :--- |
+| Operating System | Windows 10 / Windows 11 |
+| Local Web Server | XAMPP (Apache HTTP Server, PHP 8.2+ Native MySQLi, MariaDB 10.4+) |
+| Supported Browsers | Microsoft Edge and Google Chrome (desktop and responsive mobile views) |
+| Database Management | phpMyAdmin (included in XAMPP) |
+| Version Control | Git and GitHub |
+
+Business rules such as promotion matching, voucher validation, and stock deduction are centralized in `includes/pricing.php`, `includes/voucher.php`, and `includes/order_helper.php`.
 
 ## 3. Functional Modules
 
@@ -105,7 +118,7 @@ The relational schema in `database/db_sales_retail.sql` consists of 19 InnoDB ta
 
 ## 7. Automated Verification Summary
 
-The verification script (`tools/verify.py`) boots a local PHP server against a clean test database initialized from `database/db_sales_retail.sql`. It executes **114 end-to-end assertions** covering:
+The verification script (`python tools/verify.py` in Windows PowerShell or Command Prompt) boots a local PHP server against a clean test database initialized from `database/db_sales_retail.sql`. Interactive UI checks were verified on Windows in Microsoft Edge and Google Chrome. It executes **114 end-to-end assertions** covering:
 
 - Bilingual rendering (English default and Indonesian switch).
 - Public catalog browsing, category navigation, live search, sorting, and filtering.
