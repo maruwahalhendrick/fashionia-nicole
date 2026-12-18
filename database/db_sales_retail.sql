@@ -6,6 +6,8 @@
 -- Base dump: initial db_sales_retail.sql (Dec 15, 2026)
 -- Added for Fashionia v2: cost_price, voucher support, synced payments, demo promo/vouchers
 -- Added for Fashionia v3: product variants (size/color prices) and product-specific promotions
+-- Added for Fashionia v7: static shipping, courier/tracking number, payment proof, order status logs
+-- Added for Fashionia v8: English primary catalog descriptions and status log notes
 -- Server version: 10.4.32-MariaDB
 -- PHP Version: 8.2.12
 
@@ -206,12 +208,12 @@ CREATE TABLE `order_status_logs` (
 --
 
 INSERT INTO `order_status_logs` (`log_id`, `order_id`, `status`, `note`, `created_at`) VALUES
-(1, 1, 'Delivered', 'Status awal pesanan', '2026-12-05 17:00:28'),
-(2, 2, 'Delivered', 'Status awal pesanan', '2026-12-05 20:36:26'),
-(3, 3, 'Pending', 'Status awal pesanan', '2026-12-07 15:36:08'),
-(4, 4, 'Delivered', 'Status awal pesanan', '2026-12-07 22:58:16'),
-(5, 5, 'Shipped', 'Status awal pesanan', '2026-12-08 00:34:47'),
-(6, 6, 'Shipped', 'Status awal pesanan', '2026-12-08 06:47:15');
+(1, 1, 'Delivered', 'Order created.', '2026-12-05 17:00:28'),
+(2, 2, 'Delivered', 'Order created.', '2026-12-05 20:36:26'),
+(3, 3, 'Pending', 'Order created.', '2026-12-07 15:36:08'),
+(4, 4, 'Delivered', 'Order created.', '2026-12-07 22:58:16'),
+(5, 5, 'Shipped', 'Order created.', '2026-12-08 00:34:47'),
+(6, 6, 'Shipped', 'Order created.', '2026-12-08 06:47:15');
 
 -- --------------------------------------------------------
 
@@ -278,26 +280,26 @@ INSERT INTO `products` (`product_id`, `category_id`, `product_name`, `descriptio
 (13, 4, 'Black Luxury Handbag', 'Simple and elegant design.', 350000.00, 215000.00, 15, 'bags3.jpeg', '2026-12-05 08:35:13'),
 (14, 5, 'Mens Accessories Set', 'Stylish everyday essentials.', 180000.00, 110000.00, 15, 'accessories1.jpeg', '2026-12-05 08:35:13'),
 (15, 5, 'Womens Accessories Set', 'Beautiful jewellery and accessories.', 200000.00, 125000.00, 15, 'accessories2.jpeg', '2026-12-05 08:35:13'),
-(16, 1, 'Floral Midi Dress', 'Dress midi motif bunga dengan potongan lembut untuk acara santai maupun semi-formal.', 275000.00, 170000.00, 18, 'prod_women_dress.jpg', '2026-12-17 10:00:00'),
-(17, 1, 'Linen Blend Blouse', 'Blouse linen blend yang ringan dan adem untuk aktivitas harian.', 195000.00, 120000.00, 22, 'prod_women_blouse.jpg', '2026-12-17 10:00:00'),
-(18, 1, 'Tailored Women Blazer', 'Blazer wanita berpotongan rapi untuk tampilan profesional.', 385000.00, 240000.00, 12, 'prod_women_blazer.jpg', '2026-12-17 10:00:00'),
-(19, 1, 'Pleated Midi Skirt', 'Rok midi plisket yang mudah dipadukan dengan atasan favorit.', 215000.00, 133000.00, 20, 'prod_women_skirt.jpg', '2026-12-17 10:00:00'),
-(20, 1, 'Ribbed Knit Cardigan', 'Cardigan rajut ribbed yang nyaman untuk cuaca sejuk.', 185000.00, 115000.00, 25, 'prod_women_cardigan.jpg', '2026-12-17 10:00:00'),
-(21, 1, 'Satin Wrap Set', 'Setelan satin blouse dan celana dengan siluet elegan.', 320000.00, 198000.00, 4, 'prod_women_set.jpg', '2026-12-17 10:00:00'),
-(22, 2, 'Oxford Cotton Shirt', 'Kemeja oxford katun premium untuk kerja dan acara formal.', 245000.00, 152000.00, 20, 'prod_men_shirt.jpg', '2026-12-17 10:00:00'),
-(23, 2, 'Heavyweight Crew T-Shirt', 'Kaos crew neck bahan tebal yang nyaman dan tidak mudah melar.', 135000.00, 84000.00, 30, 'prod_men_tshirt.jpg', '2026-12-17 10:00:00'),
-(24, 2, 'Bomber Men Jacket', 'Jaket bomber pria dengan bahan ringan dan potongan modern.', 395000.00, 245000.00, 11, 'prod_men_jacket.jpg', '2026-12-17 10:00:00'),
-(25, 2, 'Slim Chino Pants', 'Celana chino slim fit yang rapi untuk gaya kasual maupun kerja.', 225000.00, 140000.00, 16, 'prod_men_chinos.jpg', '2026-12-17 10:00:00'),
-(26, 2, 'Pique Polo Shirt', 'Polo shirt pique dengan kerah rapi dan bahan breathable.', 175000.00, 108000.00, 24, 'prod_men_polo.jpg', '2026-12-17 10:00:00'),
-(27, 3, 'Canvas Low Sneakers', 'Sneakers kanvas low-top yang ringan untuk pemakaian harian.', 265000.00, 164000.00, 14, 'prod_shoes_canvas.jpg', '2026-12-17 10:00:00'),
-(28, 3, 'Leather Penny Loafers', 'Sepatu loafers kulit dengan sol nyaman untuk acara formal.', 345000.00, 214000.00, 10, 'prod_shoes_loafers.jpg', '2026-12-17 10:00:00'),
-(29, 3, 'Comfort Strap Sandals', 'Sandal berstrap dengan bantalan empuk untuk jalan seharian.', 185000.00, 115000.00, 18, 'prod_shoes_sandals.jpg', '2026-12-17 10:00:00'),
-(30, 3, 'Suede Ankle Boots', 'Boots ankle suede dengan gaya klasik untuk musim hujan dan dingin.', 425000.00, 264000.00, 0, 'prod_shoes_boots.jpg', '2026-12-17 10:00:00'),
-(31, 4, 'Structured Tote Bag', 'Tote bag berstruktur dengan ruang luas untuk kerja dan kuliah.', 315000.00, 195000.00, 13, 'prod_bags_tote.jpg', '2026-12-17 10:00:00'),
-(32, 4, 'Mini Sling Bag', 'Sling bag mungil dengan tali adjustable untuk barang esensial.', 195000.00, 121000.00, 21, 'prod_bags_sling.jpg', '2026-12-17 10:00:00'),
-(33, 4, 'Everyday Backpack', 'Backpack harian dengan kompartemen laptop dan bahan tahan air.', 275000.00, 170000.00, 5, 'prod_bags_backpack.jpg', '2026-12-17 10:00:00'),
-(34, 5, 'Minimalist Wrist Watch', 'Jam tangan minimalis dengan tali kulit dan tampilan bersih.', 295000.00, 183000.00, 12, 'prod_acc_watch.jpg', '2026-12-17 10:00:00'),
-(35, 5, 'Classic Baseball Cap', 'Topi baseball klasik dengan bahan katun yang nyaman.', 115000.00, 71000.00, 28, 'prod_acc_cap.jpg', '2026-12-17 10:00:00');
+(16, 1, 'Floral Midi Dress', 'Midi dress with a floral print and soft cut, suited to casual and semi-formal occasions.', 275000.00, 170000.00, 18, 'prod_women_dress.jpg', '2026-12-17 10:00:00'),
+(17, 1, 'Linen Blend Blouse', 'Lightweight, breathable linen-blend blouse for everyday wear.', 195000.00, 120000.00, 22, 'prod_women_blouse.jpg', '2026-12-17 10:00:00'),
+(18, 1, 'Tailored Women Blazer', 'Neatly tailored women''s blazer for a professional look.', 385000.00, 240000.00, 12, 'prod_women_blazer.jpg', '2026-12-17 10:00:00'),
+(19, 1, 'Pleated Midi Skirt', 'Pleated midi skirt that pairs easily with your favorite tops.', 215000.00, 133000.00, 20, 'prod_women_skirt.jpg', '2026-12-17 10:00:00'),
+(20, 1, 'Ribbed Knit Cardigan', 'Ribbed knit cardigan, comfortable for cool weather.', 185000.00, 115000.00, 25, 'prod_women_cardigan.jpg', '2026-12-17 10:00:00'),
+(21, 1, 'Satin Wrap Set', 'Satin blouse and trousers set with an elegant silhouette.', 320000.00, 198000.00, 4, 'prod_women_set.jpg', '2026-12-17 10:00:00'),
+(22, 2, 'Oxford Cotton Shirt', 'Premium cotton oxford shirt for work and formal events.', 245000.00, 152000.00, 20, 'prod_men_shirt.jpg', '2026-12-17 10:00:00'),
+(23, 2, 'Heavyweight Crew T-Shirt', 'Heavyweight crew-neck T-shirt that is comfortable and holds its shape.', 135000.00, 84000.00, 30, 'prod_men_tshirt.jpg', '2026-12-17 10:00:00'),
+(24, 2, 'Bomber Men Jacket', 'Men''s bomber jacket with a light fabric and modern cut.', 395000.00, 245000.00, 11, 'prod_men_jacket.jpg', '2026-12-17 10:00:00'),
+(25, 2, 'Slim Chino Pants', 'Neat slim-fit chino trousers for casual and work styles.', 225000.00, 140000.00, 16, 'prod_men_chinos.jpg', '2026-12-17 10:00:00'),
+(26, 2, 'Pique Polo Shirt', 'Pique polo shirt with a neat collar and breathable fabric.', 175000.00, 108000.00, 24, 'prod_men_polo.jpg', '2026-12-17 10:00:00'),
+(27, 3, 'Canvas Low Sneakers', 'Lightweight low-top canvas sneakers for daily wear.', 265000.00, 164000.00, 14, 'prod_shoes_canvas.jpg', '2026-12-17 10:00:00'),
+(28, 3, 'Leather Penny Loafers', 'Leather penny loafers with a comfortable sole for formal occasions.', 345000.00, 214000.00, 10, 'prod_shoes_loafers.jpg', '2026-12-17 10:00:00'),
+(29, 3, 'Comfort Strap Sandals', 'Strap sandals with soft cushioning for all-day walking.', 185000.00, 115000.00, 18, 'prod_shoes_sandals.jpg', '2026-12-17 10:00:00'),
+(30, 3, 'Suede Ankle Boots', 'Suede ankle boots with a classic style for the rainy and cold season.', 425000.00, 264000.00, 0, 'prod_shoes_boots.jpg', '2026-12-17 10:00:00'),
+(31, 4, 'Structured Tote Bag', 'Structured tote bag with roomy space for work and classes.', 315000.00, 195000.00, 13, 'prod_bags_tote.jpg', '2026-12-17 10:00:00'),
+(32, 4, 'Mini Sling Bag', 'Compact sling bag with an adjustable strap for essentials.', 195000.00, 121000.00, 21, 'prod_bags_sling.jpg', '2026-12-17 10:00:00'),
+(33, 4, 'Everyday Backpack', 'Everyday backpack with a laptop compartment and water-resistant fabric.', 275000.00, 170000.00, 5, 'prod_bags_backpack.jpg', '2026-12-17 10:00:00'),
+(34, 5, 'Minimalist Wrist Watch', 'Minimalist wrist watch with a leather strap and a clean look.', 295000.00, 183000.00, 12, 'prod_acc_watch.jpg', '2026-12-17 10:00:00'),
+(35, 5, 'Classic Baseball Cap', 'Classic cotton baseball cap for comfortable everyday wear.', 115000.00, 71000.00, 28, 'prod_acc_cap.jpg', '2026-12-17 10:00:00');
 
 -- --------------------------------------------------------
 
@@ -363,22 +365,22 @@ CREATE TABLE `promotions` (
 --
 
 INSERT INTO `promotions` (`promotion_id`, `product_id`, `promotion_name`, `description`, `discount_type`, `discount_value`, `start_date`, `end_date`, `status`, `created_at`) VALUES
-(1, 1, 'New Season Fashion Sale', 'Diskon 15% untuk koleksi pilihan.', 'percentage', 15.00, '2026-12-01', '2027-12-31', 'active', '2026-12-15 17:00:00'),
-(2, 2, 'Payday Style Deal', 'Potongan langsung Rp 30.000 untuk koleksi pilihan.', 'fixed', 30000.00, '2026-12-01', '2027-12-31', 'active', '2026-12-15 17:00:00'),
-(3, 3, 'New Season Fashion Sale', 'Diskon 15% untuk koleksi pilihan.', 'percentage', 15.00, '2026-12-01', '2027-12-31', 'active', '2026-12-15 17:00:00'),
-(4, 5, 'New Season Fashion Sale', 'Diskon 15% untuk koleksi pilihan.', 'percentage', 15.00, '2026-12-01', '2027-12-31', 'active', '2026-12-15 17:00:00'),
-(5, 7, 'New Season Fashion Sale', 'Diskon 15% untuk koleksi pilihan.', 'percentage', 15.00, '2026-12-01', '2027-12-31', 'active', '2026-12-15 17:00:00'),
-(6, 11, 'Payday Style Deal', 'Potongan langsung Rp 30.000 untuk koleksi pilihan.', 'fixed', 30000.00, '2026-12-01', '2027-12-31', 'active', '2026-12-15 17:00:00'),
-(7, 13, 'Payday Style Deal', 'Potongan langsung Rp 30.000 untuk koleksi pilihan.', 'fixed', 30000.00, '2026-12-01', '2027-12-31', 'active', '2026-12-15 17:00:00'),
-(8, 16, 'New Season Fashion Sale', 'Diskon 15% untuk koleksi pilihan.', 'percentage', 15.00, '2026-12-01', '2027-12-31', 'active', '2026-12-17 10:00:00'),
-(9, 17, 'Payday Style Deal', 'Potongan langsung Rp 30.000 untuk koleksi pilihan.', 'fixed', 30000.00, '2026-12-01', '2027-12-31', 'active', '2026-12-17 10:00:00'),
-(10, 18, 'New Season Fashion Sale', 'Diskon 15% untuk koleksi pilihan.', 'percentage', 15.00, '2026-12-01', '2027-12-31', 'active', '2026-12-17 10:00:00'),
-(11, 22, 'New Season Fashion Sale', 'Diskon 15% untuk koleksi pilihan.', 'percentage', 15.00, '2026-12-01', '2027-12-31', 'active', '2026-12-17 10:00:00'),
-(12, 23, 'Payday Style Deal', 'Potongan langsung Rp 30.000 untuk koleksi pilihan.', 'fixed', 30000.00, '2026-12-01', '2027-12-31', 'active', '2026-12-17 10:00:00'),
-(13, 27, 'New Season Fashion Sale', 'Diskon 15% untuk koleksi pilihan.', 'percentage', 15.00, '2026-12-01', '2027-12-31', 'active', '2026-12-17 10:00:00'),
-(14, 28, 'Payday Style Deal', 'Potongan langsung Rp 30.000 untuk koleksi pilihan.', 'fixed', 30000.00, '2026-12-01', '2027-12-31', 'active', '2026-12-17 10:00:00'),
-(15, 31, 'New Season Fashion Sale', 'Diskon 15% untuk koleksi pilihan.', 'percentage', 15.00, '2026-12-01', '2027-12-31', 'active', '2026-12-17 10:00:00'),
-(16, 32, 'Payday Style Deal', 'Potongan langsung Rp 30.000 untuk koleksi pilihan.', 'fixed', 30000.00, '2026-12-01', '2027-12-31', 'active', '2026-12-17 10:00:00');
+(1, 1, 'New Season Fashion Sale', '15% off selected collections.', 'percentage', 15.00, '2026-12-01', '2027-12-31', 'active', '2026-12-15 17:00:00'),
+(2, 2, 'Payday Style Deal', 'Rp 30.000 off selected collections.', 'fixed', 30000.00, '2026-12-01', '2027-12-31', 'active', '2026-12-15 17:00:00'),
+(3, 3, 'New Season Fashion Sale', '15% off selected collections.', 'percentage', 15.00, '2026-12-01', '2027-12-31', 'active', '2026-12-15 17:00:00'),
+(4, 5, 'New Season Fashion Sale', '15% off selected collections.', 'percentage', 15.00, '2026-12-01', '2027-12-31', 'active', '2026-12-15 17:00:00'),
+(5, 7, 'New Season Fashion Sale', '15% off selected collections.', 'percentage', 15.00, '2026-12-01', '2027-12-31', 'active', '2026-12-15 17:00:00'),
+(6, 11, 'Payday Style Deal', 'Rp 30.000 off selected collections.', 'fixed', 30000.00, '2026-12-01', '2027-12-31', 'active', '2026-12-15 17:00:00'),
+(7, 13, 'Payday Style Deal', 'Rp 30.000 off selected collections.', 'fixed', 30000.00, '2026-12-01', '2027-12-31', 'active', '2026-12-15 17:00:00'),
+(8, 16, 'New Season Fashion Sale', '15% off selected collections.', 'percentage', 15.00, '2026-12-01', '2027-12-31', 'active', '2026-12-17 10:00:00'),
+(9, 17, 'Payday Style Deal', 'Rp 30.000 off selected collections.', 'fixed', 30000.00, '2026-12-01', '2027-12-31', 'active', '2026-12-17 10:00:00'),
+(10, 18, 'New Season Fashion Sale', '15% off selected collections.', 'percentage', 15.00, '2026-12-01', '2027-12-31', 'active', '2026-12-17 10:00:00'),
+(11, 22, 'New Season Fashion Sale', '15% off selected collections.', 'percentage', 15.00, '2026-12-01', '2027-12-31', 'active', '2026-12-17 10:00:00'),
+(12, 23, 'Payday Style Deal', 'Rp 30.000 off selected collections.', 'fixed', 30000.00, '2026-12-01', '2027-12-31', 'active', '2026-12-17 10:00:00'),
+(13, 27, 'New Season Fashion Sale', '15% off selected collections.', 'percentage', 15.00, '2026-12-01', '2027-12-31', 'active', '2026-12-17 10:00:00'),
+(14, 28, 'Payday Style Deal', 'Rp 30.000 off selected collections.', 'fixed', 30000.00, '2026-12-01', '2027-12-31', 'active', '2026-12-17 10:00:00'),
+(15, 31, 'New Season Fashion Sale', '15% off selected collections.', 'percentage', 15.00, '2026-12-01', '2027-12-31', 'active', '2026-12-17 10:00:00'),
+(16, 32, 'Payday Style Deal', 'Rp 30.000 off selected collections.', 'fixed', 30000.00, '2026-12-01', '2027-12-31', 'active', '2026-12-17 10:00:00');
 
 -- --------------------------------------------------------
 
@@ -645,8 +647,8 @@ CREATE TABLE `vouchers` (
 --
 
 INSERT INTO `vouchers` (`voucher_id`, `voucher_code`, `description`, `discount_type`, `discount_value`, `minimum_purchase`, `start_date`, `end_date`, `usage_limit`, `status`, `created_at`) VALUES
-(1, 'WELCOME10', 'Diskon 10% untuk pelanggan baru (min. belanja Rp 150.000).', 'percentage', 10.00, 150000.00, '2026-12-01', '2027-12-31', 100, 'active', '2026-12-15 17:00:00'),
-(2, 'HEMAT25K', 'Potongan langsung Rp 25.000 (min. belanja Rp 200.000).', 'fixed', 25000.00, 200000.00, '2026-12-01', '2027-12-31', 50, 'active', '2026-12-15 17:00:00');
+(1, 'WELCOME10', '10% off for new customers (min. purchase Rp 150.000).', 'percentage', 10.00, 150000.00, '2026-12-01', '2027-12-31', 100, 'active', '2026-12-15 17:00:00'),
+(2, 'HEMAT25K', 'Rp 25.000 off (min. purchase Rp 200.000).', 'fixed', 25000.00, 200000.00, '2026-12-01', '2027-12-31', 50, 'active', '2026-12-15 17:00:00');
 
 --
 -- Indexes for dumped tables

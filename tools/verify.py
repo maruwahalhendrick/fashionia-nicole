@@ -77,7 +77,7 @@ def check(name, cond):
 try:
     guest = client()
     s, _, h = req(guest, "/")
-    check("guest can view catalog", s == 200 and "Elegant Women Outfit" in h and "Semua Produk" in h)
+    check("guest can view catalog in default English", s == 200 and "Elegant Women Outfit" in h and "All Products" in h and "Semua Produk" not in h)
     check("homepage shows crossed original price and discounted price", 'class="price-original"' in h and 'class="price-sale"' in h and "212.500" in h)
     check("catalog includes 20 new products", "Floral Midi Dress" in h and "Classic Baseball Cap" in h)
     low = q("select product_name from products order by price asc, product_id desc limit 1")[0]["product_name"]
@@ -109,14 +109,14 @@ try:
     s, hd, _ = req(cu, "/register.php", {"csrf_token": t, "full_name": "QA Cust", "email": "qa.cust@t.test", "phone": "081234567890", "password": "secret123"})
     check("register customer redirects to login", s == 302 and hd.get("Location") == "login.php")
     s, _, h = req(cu, "/login.php")
-    check("register success flash + email prefill on login", s == 200 and "Registrasi berhasil" in h and "qa.cust@t.test" in h)
+    check("register success flash + email prefill on login", s == 200 and "Registration successful" in h and "qa.cust@t.test" in h)
     _, _, h = req(cu, "/login.php"); t = tok(h)
     s, hd, _ = req(cu, "/login.php", {"csrf_token": t, "email": "qa.cust@t.test", "password": "secret123"})
     check("login customer -> index.php", s == 302 and hd.get("Location") == "index.php")
-    s, _, h = req(cu, "/?lang=en")
-    check("language toggle EN catalog", s == 200 and "All Products" in h and "Semua Produk" not in h)
     s, _, h = req(cu, "/?lang=id")
     check("language toggle ID catalog", s == 200 and "Semua Produk" in h and "All Products" not in h)
+    s, _, h = req(cu, "/?lang=en")
+    check("language toggle EN catalog", s == 200 and "All Products" in h and "Semua Produk" not in h)
     s, _, h = req(cu, "/index.php?search=Sneakers")
     check("search Sneakers", s == 200 and "Black High-Top Sneakers" in h and "Black Luxury Handbag" not in h)
     check("frontend logo svg served", req(cu, "/img/logo-fashionia.svg")[0] == 200)
@@ -135,18 +135,18 @@ try:
     _, _, hpd = req(cu, "/product_details.php?id=1")
     women_names = [r["product_name"] for r in q("select product_name from products where category_id=1 and product_id<>1")]
     check("product detail has size guide, wishlist, WA share, copy link", 'data-size-guide-dialog' in hpd and 'data-wishlist-toggle' in hpd and 'data-wa-link' in hpd and 'data-copy-link' in hpd)
-    check("product detail shows similar products", "Produk Serupa" in hpd and any(n in hpd for n in women_names))
+    check("product detail shows similar products", "Similar Products" in hpd and any(n in hpd for n in women_names))
     _, _, h = req(cu, "/product_details.php?id=1"); t = tok(h)
     s, hd, _ = req(cu, "/add_to_cart.php", {"csrf_token": t, "product_id": "1", "quantity": "1"})
     _, _, h = req(cu, "/cart.php")
-    check("add to cart requires size and color", s == 302 and "Pilih ukuran dan warna" in h and "Elegant Women Outfit" not in h)
+    check("add to cart requires size and color", s == 302 and "Please choose an available size and color first." in h and "Elegant Women Outfit" not in h)
     for pid, qty in (("1", "2"), ("2", "3")):
         _, _, h = req(cu, f"/product_details.php?id={pid}"); t = tok(h)
         req(cu, "/add_to_cart.php", {"csrf_token": t, "product_id": pid, "quantity": qty, "selected_size": "S", "selected_color": "Black"})
     _, _, h = req(cu, "/cart.php"); t = tok(h)
     cart_ids = re.findall(r'name="cart_item_ids\[\]" value="(\d+)"', h)
     check("cart has checkbox per item for selecting checkout items", len(cart_ids) == 2 and 'form="checkout_form"' in h)
-    check("cart shows selected variant and discounted price", "Ukuran: S" in h and "Warna: Black" in h and "212.500" in h)
+    check("cart shows selected variant and discounted price", "Size: S" in h and "Color: Black" in h and "212.500" in h)
     check("cart shows product thumbnail", 'class="cart-thumb"' in h and "img/women1.jpeg" in h)
     s, hd, _ = req(cu, "/checkout.php", [("csrf_token", t)] + [("cart_item_ids[]", i) for i in cart_ids])
     check("checkout with selected cart items opens checkout", s == 302 and hd.get("Location") == "checkout.php")
@@ -166,7 +166,7 @@ try:
     _, _, h = req(cu, "/")
     sold1 = q("select coalesce(sum(oi.quantity),0) as c from order_items oi join orders o on oi.order_id=o.order_id where oi.product_id=1 and o.order_status <> 'Cancelled'")[0]["c"]
     sold2 = q("select coalesce(sum(oi.quantity),0) as c from order_items oi join orders o on oi.order_id=o.order_id where oi.product_id=2 and o.order_status <> 'Cancelled'")[0]["c"]
-    check("catalog shows sold count from non-cancelled orders", f"{sold1} terjual" in h and f"{sold2} terjual" in h)
+    check("catalog shows sold count from non-cancelled orders", f"{sold1} sold" in h and f"{sold2} sold" in h)
     o = q("select * from orders where order_number=?", (num,))[0]
     check("promo price + voucher 10% = 87500 / total 787500", abs(o["discount_amount"] - 87500) < .01 and abs(o["total_amount"] - 787500) < .01)
     for p in (f"/order_success.php?order={num}", "/my_orders.php", f"/track_order.php?order={num}"):
@@ -220,9 +220,9 @@ try:
     ship_oid = ship_row[0]["order_id"] if ship_row else 0
     check("order creation logs initial Pending status", len(q("select * from order_status_logs where order_id=? and status='Pending'", (ship_oid,))) == 1)
     _, _, hg_guest = req(guest, f"/track_order.php?order={ship_num}&phone=081234567890")
-    check("guest tracking works with order number + phone", ship_num in hg_guest and "Riwayat Status" in hg_guest)
+    check("guest tracking works with order number + phone", ship_num in hg_guest and "Status History" in hg_guest)
     _, _, hg_bad = req(guest, f"/track_order.php?order={ship_num}&phone=089999999999")
-    check("guest tracking rejects wrong phone", "tidak ditemukan" in hg_bad and "Riwayat Status" not in hg_bad)
+    check("guest tracking rejects wrong phone", "was not found" in hg_bad and "Status History" not in hg_bad)
     _, _, hproof = req(cu, f"/order_success.php?order={num}")
     check("order success shows optional payment proof upload", "upload_payment_proof.php" in hproof and 'enctype="multipart/form-data"' in hproof)
     tproof = tok(hproof)
@@ -237,7 +237,7 @@ try:
     _, _, h = req(cu, "/product_details.php?id=34"); t = tok(h)
     s, hd, _ = req(cu, "/add_to_cart.php", {"csrf_token": t, "product_id": "34", "quantity": "1", "selected_size": "One Size", "selected_color": "Silver"})
     _, _, h = req(cu, "/cart.php")
-    check("add to cart accepts free size label One Size", s == 302 and "Ukuran: One Size" in h)
+    check("add to cart accepts free size label One Size", s == 302 and "Size: One Size" in h)
 
     _, _, hb = req(cu, "/?sort=best_seller")
     p1n = q("select product_name from products where product_id=1")[0]["product_name"]
@@ -256,18 +256,20 @@ try:
     ad = client()
     _, _, h = req(ad, "/login.php"); t = tok(h)
     s, _, h = req(ad, "/login.php", {"csrf_token": t, "email": "qa.admin@t.test", "password": "admin123"})
-    check("admin rejected on customer login page", s == 200 and "halaman login admin" in h)
+    check("admin rejected on customer login page", s == 200 and "Admin accounts must sign in through the admin login page." in h)
     _, _, h = req(ad, "/admin/login.php"); t = tok(h)
     s, hd, _ = req(ad, "/admin/login.php", {"csrf_token": t, "email": "qa.admin@t.test", "password": "admin123"})
     check("admin login page -> dashboard", s == 302 and hd.get("Location") == "dashboard.php")
     cu_admin_try = client()
     _, _, h = req(cu_admin_try, "/admin/login.php"); t = tok(h)
     s, _, h = req(cu_admin_try, "/admin/login.php", {"csrf_token": t, "email": "qa.cust@t.test", "password": "secret123"})
-    check("customer rejected on admin login page", s == 200 and "halaman login customer" in h)
+    check("customer rejected on admin login page", s == 200 and "Customer accounts must sign in through the customer login page." in h)
+    s, _, h = req(ad, "/admin/dashboard.php")
+    check("admin dashboard default English", s == 200 and "Recent Orders" in h and "Pesanan Terbaru" not in h)
+    s, _, h = req(ad, "/admin/dashboard.php?lang=id")
+    check("language toggle ID admin", s == 200 and "Pesanan Terbaru" in h and "Recent Orders" not in h)
     s, _, h = req(ad, "/admin/dashboard.php?lang=en")
     check("language toggle EN admin", s == 200 and "Recent Orders" in h and "Pesanan Terbaru" not in h)
-    s, _, h = req(ad, "/admin/dashboard.php?lang=id")
-    check("language toggle ID admin", s == 200 and "Pesanan Terbaru" in h)
     pages = ["dashboard", "products", "orders", "logistics", "inventory", "sales_profit", "marketing", "customers", "store_preview"]
     for p in pages:
         s, _, h = req(ad, f"/admin/{p}.php")
@@ -282,7 +284,7 @@ try:
     check("admin saves courier + tracking number", ship_upd and ship_upd[0]["tracking_number"] == "JNEQA123" and ship_upd[0]["courier"] == "JNE")
     check("admin order status change adds log", len(q("select * from order_status_logs where order_id=? and status='Processing'", (ship_oid,))) == 1)
     _, _, hg_trk = req(guest, f"/track_order.php?order={ship_num}&phone=081234567890")
-    check("tracking page shows resi + status timeline", "JNEQA123" in hg_trk and "Diproses" in hg_trk and "Riwayat Status" in hg_trk)
+    check("tracking page shows resi + status timeline", "JNEQA123" in hg_trk and "Processing" in hg_trk and "Status History" in hg_trk)
     req(ad, "/admin/orders.php", {"csrf_token": t, "order_id": str(o["order_id"]), "order_status": "Cancelled", "payment_status": "Failed"})
     check("cancel restores stock p1=15", q("select stock from products where product_id=1")[0]["stock"] == 15)
     check("cancel restores stock p2=15", q("select stock from products where product_id=2")[0]["stock"] == 15)
@@ -310,7 +312,7 @@ try:
     if tmp_img.exists():
         tmp_img.unlink()
     _, _, h = req(ad, "/admin/marketing.php"); t = tok(h)
-    check("marketing promotion form has product scope select", 'name="product_id"' in h and "Semua Produk" in h)
+    check("marketing promotion form has product scope select", 'name="product_id"' in h and "All Products" in h)
     req(ad, "/admin/marketing.php", {"csrf_token": t, "add_voucher": "1", "voucher_code": "QA20", "discount_type": "percentage", "discount_value": "20",
                                      "minimum_purchase": "1000", "start_date": "2026-12-01", "end_date": "2027-12-31", "description": "x"})
     check("voucher create via marketing", len(q("select * from vouchers where voucher_code='QA20'")) == 1)

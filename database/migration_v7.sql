@@ -23,6 +23,6 @@ CREATE TABLE IF NOT EXISTS `order_status_logs` (
 
 -- Backfill one log entry for existing orders so timelines are never empty.
 INSERT INTO `order_status_logs` (`order_id`, `status`, `note`, `created_at`)
-SELECT o.order_id, o.order_status, 'Status awal pesanan', o.created_at
+SELECT o.order_id, o.order_status, 'Order created.', o.created_at
 FROM orders o
 WHERE NOT EXISTS (SELECT 1 FROM order_status_logs l WHERE l.order_id = o.order_id);

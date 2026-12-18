@@ -1,6 +1,8 @@
-# Dokumentasi Project Fashionia
+# Dokumentasi Project Fashionia (Bahasa Indonesia)
 
 Dokumen ini menjelaskan keseluruhan project **Fashionia**, aplikasi e-commerce fashion berbasis PHP native dan MySQL/MariaDB. Dokumen mencakup tujuan, arsitektur, struktur folder, database, fitur, aturan bisnis, alur pengguna, keamanan, cara menjalankan, dan cara verifikasi.
+
+> **Kebijakan bahasa:** Bahasa Inggris adalah bahasa utama (native/default) untuk repositori, dokumentasi, konten katalog, dan antarmuka. Bahasa Indonesia adalah bahasa sekunder yang tersedia lewat toggle `EN / ID` dan parameter `?lang=id`. Dokumentasi utama berbahasa Inggris ada di `DOCUMENTATION.md`; dokumen ini adalah versi Bahasa Indonesia.
 
 ---
 
@@ -52,20 +54,22 @@ fashionia-nicole/
 ├── config/                                   # Koneksi database & konfigurasi app
 ├── includes/                                 # Bootstrap, auth, CSRF, flash, i18n, helper
 ├── database/
-│   ├── db_sales_retail.sql                   # Dump lengkap database (versi terbaru)
+│   ├── db_sales_retail.sql                   # Dump lengkap database (versi v8)
 │   ├── migration_v2.sql                      # Migrasi varian ukuran & warna
 │   ├── migration_v3.sql                      # Migrasi harga per ukuran
 │   ├── migration_v4.sql                      # Promosi per produk & galeri demo
 │   ├── migration_v5.sql                      # 20 produk baru + galeri + promo
 │   ├── migration_v6.sql                      # Konversi label ukuran natural (One Size, Medium, 38–42)
-│   └── migration_v7.sql                      # Ongkir statis, resi/kurir, bukti bayar, log status pesanan
+│   ├── migration_v7.sql                      # Ongkir statis, resi/kurir, bukti bayar, log status pesanan
+│   └── migration_v8.sql                      # Deskripsi produk/promo/voucher Bahasa Inggris + catatan log status
 ├── docs/                                     # PDF user guide
 ├── img/                                      # Gambar produk, logo, banner
 ├── tools/
 │   ├── verify.py                             # Verifikasi otomatis end-to-end
 │   └── shim.php                              # Lapisan kompatibilitas SQLite untuk test
-├── DOKUMENTASI_PROJECT.md                    # Dokumen ini
-└── README.md                                 # Panduan singkat setup & fitur
+├── DOCUMENTATION.md                          # Dokumentasi utama (Bahasa Inggris)
+├── DOKUMENTASI_PROJECT.md                    # Dokumen ini (Bahasa Indonesia)
+└── README.md                                 # Panduan singkat setup & fitur (Bahasa Inggris)
 ```
 
 ### Aturan arsitektur
@@ -137,6 +141,7 @@ Nama database default: `db_sales_retail`.
   - 2–3 pilihan warna
 - **16 promosi aktif** untuk sebagian produk (tidak semua produk diskon).
 - **2 voucher demo:** `WELCOME10` dan `HEMAT25K`.
+- Deskripsi produk, promosi, dan voucher di dump memakai Bahasa Inggris sebagai bahasa utama katalog.
 
 ### Produk baru (ID 16–35)
 
@@ -175,8 +180,9 @@ Untuk pakaian dan sepatu, harga per ukuran naik Rp 10.000 dari ukuran terkecil. 
   4. `database/migration_v5.sql`
   5. `database/migration_v6.sql` (hanya untuk database yang sudah pernah menjalankan v5 versi lama)
   6. `database/migration_v7.sql` (ongkir statis, resi/kurir, bukti bayar, log status pesanan)
+  7. `database/migration_v8.sql` (deskripsi produk, promosi, dan voucher Bahasa Inggris; catatan log status Bahasa Inggris)
 
-`migration_v5.sql` memakai `INSERT IGNORE` dan ID eksplisit, sehingga aman dijalankan ulang tanpa menggandakan data. `migration_v6.sql` mengubah kolom ukuran menjadi `varchar(20)` dan mengganti varian produk 27–35 agar memakai label natural. `migration_v7.sql` menambahkan kolom ongkir, resi/kurir, dan bukti bayar, serta tabel `order_status_logs` (riwayat status pesanan).
+`migration_v5.sql` memakai `INSERT IGNORE` dan ID eksplisit, sehingga aman dijalankan ulang tanpa menggandakan data. `migration_v6.sql` mengubah kolom ukuran menjadi `varchar(20)` dan mengganti varian produk 27–35 agar memakai label natural. `migration_v7.sql` menambahkan kolom ongkir, resi/kurir, dan bukti bayar, serta tabel `order_status_logs` (riwayat status pesanan). `migration_v8.sql` menerjemahkan deskripsi data seed ke Bahasa Inggris.
 
 ---
 
@@ -239,17 +245,19 @@ Untuk pakaian dan sepatu, harga per ukuran naik Rp 10.000 dari ukuran terkecil. 
 - Pencarian produk berdasarkan nama dan deskripsi.
 - **Live search suggestion** di header toko.
 - Beranda default menampilkan produk per kategori (gaya Uniqlo).
+- **Navigasi gender:** Semua / Wanita / Pria (`?gender=women|men`).
 - **Urutkan:** Default (per kategori), Terbaru, Harga terendah, Harga tertinggi, Terlaris.
-- **Filter harga:** harga minimum dan harga maksimum.
+- **Filter drawer:** ukuran, warna, dan rentang harga, dengan chip filter aktif dan tombol reset.
 - Filter dan urutan tetap mempertahankan `category` dan `search` yang aktif.
-- Saat sort atau filter harga aktif, katalog menampilkan satu grid hasil global yang sudah terurut.
+- Saat sort atau filter aktif, katalog menampilkan satu grid hasil global yang sudah terurut.
 - Kartu produk menampilkan:
   - Gambar utama
   - Nama produk
   - Harga normal atau harga coret + harga promo
-  - Badge promosi
-  - Badge jumlah terjual (`N terjual`) bila produk pernah terjual
-  - Badge stok menipis atau stok habis
+  - Satu label promo/status (`Sale` / stok habis)
+  - Swatch warna
+  - Tombol wishlist (disimpan di browser)
+  - Jumlah terjual (`N sold`) atau teks stok menipis
 - Jumlah terjual dihitung dari `order_items` untuk pesanan yang bukan `Cancelled`.
 
 ### 6.2 Detail Produk
@@ -260,6 +268,10 @@ Untuk pakaian dan sepatu, harga per ukuran naik Rp 10.000 dari ukuran terkecil. 
   - Klik thumbnail untuk mengganti gambar utama
   - Tombol sebelumnya/berikutnya
   - Navigasi keyboard panah kiri/kanan
+- Panduan ukuran (dialog) sesuai kategori produk.
+- Produk serupa (maksimal 4 dari kategori yang sama).
+- Tombol WhatsApp dinamis mengikuti ukuran dan warna yang dipilih.
+- Salin tautan produk, wishlist, label stok menipis, sticky CTA mobile, dan panel info sticky desktop.
 - Pilihan ukuran sesuai jenis produk (S–XL untuk pakaian, 38–42 untuk sepatu, One Size/Medium untuk tas dan aksesori) dengan harga masing-masing.
 - Pilihan warna.
 - Harga promo dan badge promosi mengikuti ukuran yang dipilih.
@@ -273,7 +285,7 @@ Untuk pakaian dan sepatu, harga per ukuran naik Rp 10.000 dari ukuran terkecil. 
 - Menampilkan thumbnail produk di samping nama produk.
 - Menampilkan varian ukuran dan warna.
 - Menampilkan harga asli dan harga promo bila ada.
-- Ubah quantity dengan validasi total stok semua varian produk yang sama.
+- Ubah quantity dengan stepper −/+ dan validasi total stok semua varian produk yang sama.
 - Hapus item dari keranjang.
 - Checkbox per item untuk **checkout sebagian**: hanya item yang dicentang yang masuk checkout.
 - Total belanja dan total item terpilih.
@@ -282,7 +294,9 @@ Untuk pakaian dan sepatu, harga per ukuran naik Rp 10.000 dari ukuran terkecil. 
 
 - Wajib login.
 - Menampilkan ringkasan pesanan dengan thumbnail produk.
-- Form alamat pengiriman: nama penerima, telepon, alamat lengkap, kota.
+- Form alamat pengiriman: nama penerima, telepon, alamat lengkap, kota, dengan validasi inline dan format nomor HP Indonesia.
+- Pilihan pengiriman statis: ambil di toko gratis (default), SiCepat REG Rp 12.000, JNE REG Rp 15.000, J&T REG Rp 18.000.
+- Total = subtotal − diskon + ongkir.
 - Pilihan metode pembayaran: COD, Bank Transfer, E-Wallet.
 - Kartu voucher yang bisa diklik untuk mengisi kode voucher.
 - Input kode voucher manual.
@@ -309,8 +323,9 @@ Helper pembayaran ada di `includes/payment_helper.php`:
 ### 6.6 Pesanan Customer
 
 - Halaman sukses pesanan.
-- Riwayat pesanan (`my_orders.php`).
-- Lacak pesanan (`track_order.php`) dengan stepper status.
+- Upload bukti bayar opsional di halaman sukses (JPG/PNG/WebP, maks. 2 MB, disimpan di `uploads/proofs/`).
+- Riwayat pesanan (`my_orders.php`) dengan ongkir dan nomor resi.
+- Lacak pesanan (`track_order.php`) untuk customer login atau tamu (nomor order + nomor HP pemesan) dengan stepper status, timestamp, timeline log, kurir/resi, dan item.
 - Detail pembayaran mock sesuai metode yang dipilih.
 
 ### 6.7 Akun dan Autentikasi
@@ -325,9 +340,10 @@ Helper pembayaran ada di `includes/payment_helper.php`:
 
 ### 6.8 Bahasa
 
-- Bahasa default: Indonesia.
-- Toggle ID/EN di storefront dan admin.
-- Semua teks ada di `includes/translations.php`.
+- Bahasa default (native): **Inggris (`en`)**.
+- Bahasa sekunder: **Indonesia (`id`)**.
+- Toggle EN/ID di storefront dan admin.
+- Semua teks ada di `includes/translations.php` (kunci `en` dan `id`).
 - Pilihan bahasa disimpan di session.
 - Bisa juga lewat query `?lang=en` atau `?lang=id`.
 
@@ -366,7 +382,9 @@ Admin login lewat `/admin/login.php`. Menu admin:
 
 - Cari dan filter pesanan.
 - Lihat detail item, alamat, dan pembayaran.
-- Ubah status pesanan dan status pembayaran.
+- Ubah status pesanan, status pembayaran, kurir, dan nomor resi.
+- Pratinjau bukti bayar dan timeline log perubahan status.
+- Perubahan status tercatat di `order_status_logs`.
 - Pembatalan pesanan mengembalikan stok produk.
 
 ### 7.4 Pengiriman
@@ -484,7 +502,7 @@ Admin login lewat `/admin/login.php`. Menu admin:
 7. Buka `http://localhost/fashionia/`.
 8. Login admin lewat `http://localhost/fashionia/admin/login.php`.
 
-Untuk database yang sudah berisi data, jangan impor dump penuh. Impor file migrasi `v2` sampai `v6` secara berurutan setelah backup.
+Untuk database yang sudah berisi data, jangan impor dump penuh. Impor file migrasi `v2` sampai `v8` secara berurutan setelah backup.
 
 ---
 
@@ -496,13 +514,14 @@ Project memiliki skrip verifikasi end-to-end:
 python3 tools/verify.py
 ```
 
-Hasil yang diharapkan saat ini: **71 checks, FAILED 0**, tanpa error PHP di log server.
+Hasil yang diharapkan saat ini: **89 checks, FAILED 0**, tanpa error PHP di log server.
 
 Skrip ini:
 - Membuat database uji sementara dari `database/db_sales_retail.sql`.
 - Menjalankan server PHP lokal.
 - Menguji alur guest, customer, dan admin.
-- Menguji katalog, pencarian, sorting, filter harga, jumlah terjual, galeri, keranjang, checkout, voucher, pembayaran mock, pesanan, pembatalan, dan halaman admin.
+- Menguji katalog, pencarian, sorting, filter (termasuk gender, ukuran, warna, harga), jumlah terjual, galeri, keranjang, checkout, voucher, ongkir statis, pembayaran mock, bukti bayar, lacak tamu, log status, pembatalan, dan halaman admin.
+- Memastikan bahasa default antarmuka adalah Inggris dan toggle EN/ID berfungsi.
 - Menguji validasi stok lintas varian di `update_cart.php`.
 - Menguji validasi voucher di dalam transaksi.
 - Menguji hapus gambar galeri per foto.
@@ -525,7 +544,7 @@ Di Linux, skrip memakai `tools/shim.php` sebagai lapisan kompatibilitas SQLite b
 
 ## 12. Catatan Pengembangan
 
-- Semua teks UI baru harus ditambahkan ke `includes/translations.php` untuk bahasa ID dan EN.
+- Bahasa Inggris adalah bahasa utama. Semua teks UI baru harus ditambahkan ke `includes/translations.php` untuk bahasa EN dan ID (EN lebih dulu).
 - Semua form POST baru wajib memakai `csrf_field()` dan `verify_csrf_or_redirect()`.
 - Semua query baru wajib memakai prepared statement.
 - Semua output baru wajib memakai `e()`.
@@ -541,4 +560,5 @@ Di Linux, skrip memakai `tools/shim.php` sebagai lapisan kompatibilitas SQLite b
 - Repo GitHub: `https://github.com/maruwahalhendrick/fashionia-nicole`
 - Branch utama: `main`
 - Folder `docs/` hanya berisi PDF user guide.
-- Perubahan terbaru (fitur production-level, 20 produk baru, dokumentasi ini) perlu di-commit dan di-push bila diinginkan.
+- Skema terbaru: v8 (`database/db_sales_retail.sql`), migrasi `v2`–`v8`.
+- Dokumentasi utama: `DOCUMENTATION.md` (Bahasa Inggris); dokumen sekunder: `DOKUMENTASI_PROJECT.md` (Bahasa Indonesia).
