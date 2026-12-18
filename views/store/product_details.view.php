@@ -18,9 +18,25 @@ $hasDiscount = $initialDeal['final'] < $initialDeal['original'];
   </div>
 <?php else: ?>
   <div class="card" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px;">
-    <div>
-      <?php if (!empty($product['image'])): ?>
-        <img src="img/<?= e($product['image']) ?>" alt="<?= e($product['product_name']) ?>" style="width:100%;max-height:420px;object-fit:cover;border-radius:10px;">
+    <div class="product-gallery">
+      <?php $galleryImages = $data['gallery_images'] ?? (!empty($product['image']) ? [$product['image']] : []); ?>
+      <?php if ($galleryImages !== []): ?>
+        <div class="product-gallery-stage">
+          <img class="product-gallery-main" data-gallery-main src="img/<?= e($galleryImages[0]) ?>" alt="<?= e($product['product_name']) ?>">
+          <?php if (count($galleryImages) > 1): ?>
+            <button type="button" class="product-gallery-nav product-gallery-prev" data-gallery-prev aria-label="<?= e(t('catalog.gallery_prev')) ?>">&#8249;</button>
+            <button type="button" class="product-gallery-nav product-gallery-next" data-gallery-next aria-label="<?= e(t('catalog.gallery_next')) ?>">&#8250;</button>
+          <?php endif; ?>
+        </div>
+        <?php if (count($galleryImages) > 1): ?>
+          <div class="product-gallery-thumbs">
+            <?php foreach ($galleryImages as $index => $galleryImage): ?>
+              <button type="button" class="product-gallery-thumb<?= $index === 0 ? ' active' : '' ?>" data-gallery-thumb="img/<?= e($galleryImage) ?>" data-gallery-index="<?= (int) $index ?>" aria-label="<?= e($product['product_name']) ?> <?= (int) ($index + 1) ?>">
+                <img src="img/<?= e($galleryImage) ?>" alt="<?= e($product['product_name']) ?> <?= (int) ($index + 1) ?>">
+              </button>
+            <?php endforeach; ?>
+          </div>
+        <?php endif; ?>
       <?php endif; ?>
     </div>
     <div>

@@ -145,3 +145,31 @@ function get_product_size_deals(array $sizePrices, array $promotions, int $produ
     }
     return $deals;
 }
+
+/**
+ * Gallery image names for a product: main image first, then extra product_images.
+ *
+ * @return string[]
+ */
+function get_product_gallery($conn, int $productId, string $mainImage = ''): array
+{
+    $images = [];
+    if ($mainImage !== '') {
+        $images[] = $mainImage;
+    }
+    $stmt = mysqli_prepare($conn, 'SELECT image_name FROM product_images WHERE product_id = ? ORDER BY image_id ASC');
+    if (!$stmt) {
+        return $images;
+    }
+    mysqli_stmt_bind_param($stmt, 'i', $productId);
+    mysqli_stmt_execute($stmt);
+    $res = mysqli_stmt_get_result($stmt);
+    while ($res && ($row = mysqli_fetch_assoc($res))) {
+        $name = (string) ($row['image_name'] ?? '');
+        if ($name !== '' && !in_array($name, $images, true)) {
+            $images[] = $name;
+        }
+    }
+    mysqli_stmt_close($stmt);
+    return $images;
+}

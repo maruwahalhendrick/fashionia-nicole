@@ -50,6 +50,24 @@ ob_start();
       </div>
     </div>
     <div style="margin-top:12px;">
+      <label><?= e(t('admin.products.gallery')) ?> <span class="field-note"><?= e(t('admin.products.gallery_hint')) ?></span></label>
+      <input type="file" name="gallery_images[]" accept="image/jpeg,image/png,image/webp" multiple>
+      <?php $editingGallery = $data['editing_gallery'] ?? []; ?>
+      <?php if ($editing): ?>
+        <?php if ($editingGallery !== []): ?>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;">
+            <?php foreach ($editingGallery as $galleryImage): ?>
+              <div style="display:grid;gap:4px;justify-items:center;font-size:12px;text-align:center;">
+                <img src="../img/<?= e($galleryImage['image_name']) ?>" alt="<?= e($galleryImage['image_name']) ?>" style="width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--border);">
+                <button type="submit" form="delete-gallery-<?= (int) $galleryImage['image_id'] ?>" class="btn btn-danger" style="padding:4px 8px;font-size:12px;" data-confirm="<?= e(t('admin.products.confirm_delete_image')) ?>">
+                  <?= e(t('admin.products.remove_image')) ?></button>
+              </div>
+            <?php endforeach; ?>
+          </div>
+        <?php endif; ?>
+      <?php endif; ?>
+    </div>
+    <div style="margin-top:12px;">
       <label><?= e(t('common.description')) ?></label>
       <textarea name="description" rows="2"><?= e($editing['description'] ?? '') ?></textarea>
     </div>
@@ -57,7 +75,9 @@ ob_start();
       <label><?= e(t('admin.products.variant_prices')) ?> <span class="field-note"><?= e(t('admin.products.variant_prices_hint')) ?></span></label>
       <div class="form-grid">
         <?php $editingVariants = $data['editing_variants'] ?? []; ?>
-        <?php foreach (['S', 'M', 'L', 'XL'] as $size): ?>
+        <?php $variantLabels = array_keys($editingVariants); ?>
+        <?php if ($variantLabels === []) { $variantLabels = ['S', 'M', 'L', 'XL']; } ?>
+        <?php foreach ($variantLabels as $size): ?>
           <div>
             <label><?= e(t('admin.products.size_price', [':size' => $size])) ?></label>
             <input type="number" name="variant_price[<?= e($size) ?>]" min="0" step="100"
@@ -80,6 +100,17 @@ ob_start();
   </form>
 </div>
 
+<?php if ($editing && $editingGallery !== []): ?>
+  <?php foreach ($editingGallery as $galleryImage): ?>
+    <form id="delete-gallery-<?= (int) $galleryImage['image_id'] ?>" method="POST" action="products.php" hidden>
+      <?= csrf_field() ?>
+      <input type="hidden" name="action" value="delete_gallery_image">
+      <input type="hidden" name="product_id" value="<?= (int) $editing['product_id'] ?>">
+      <input type="hidden" name="image_id" value="<?= (int) $galleryImage['image_id'] ?>">
+    </form>
+  <?php endforeach; ?>
+<?php endif; ?>
+
 <div class="card">
   <h3 style="margin-bottom:12px;"><?= e(t('admin.products.list')) ?></h3>
   <div class="table-responsive">
@@ -94,6 +125,7 @@ ob_start();
         </tr>
       </thead>
       <tbody>
+        <?php $adminGallery = $data['editing_gallery'] ?? []; ?>
         <?php foreach (($data['products'] ?? []) as $prod): ?>
           <tr>
             <td><?= e($prod['product_name']) ?></td>

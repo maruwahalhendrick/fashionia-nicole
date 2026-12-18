@@ -7,7 +7,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
 $q = trim((string) ($_GET['q'] ?? ''));
-if ($q === '' || mb_strlen($q) < 1) {
+if ($q === '') {
     echo json_encode(['items' => []]);
     exit();
 }

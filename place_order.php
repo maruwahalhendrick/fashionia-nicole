@@ -110,21 +110,19 @@ if (empty($items)) {
     exit();
 }
 
-// Validate optional voucher code before opening transaction
-$voucherCheck = validate_voucher($conn, $voucherInput, $subtotal);
-if (!$voucherCheck['valid']) {
-    set_flash('error', (string) ($voucherCheck['error'] ?? t('voucher.not_found')));
-    header('Location: checkout.php');
-    exit();
-}
-
-$appliedVoucherCode = $voucherCheck['voucher'] ? (string) $voucherCheck['voucher']['voucher_code'] : null;
-$discountAmount = (float) $voucherCheck['discount'];
-$totalAmount = max(0.0, round($subtotal - $discountAmount, 2));
-
 mysqli_begin_transaction($conn);
 
 try {
+    // Validate optional voucher inside the transaction to avoid quota race conditions
+    $voucherCheck = validate_voucher($conn, $voucherInput, $subtotal);
+    if (!$voucherCheck['valid']) {
+        throw new RuntimeException((string) ($voucherCheck['error'] ?? t('voucher.not_found')));
+    }
+
+    $appliedVoucherCode = $voucherCheck['voucher'] ? (string) $voucherCheck['voucher']['voucher_code'] : null;
+    $discountAmount = (float) $voucherCheck['discount'];
+    $totalAmount = max(0.0, round($subtotal - $discountAmount, 2));
+
     // 1. Save delivery address
     $addrStmt = mysqli_prepare(
         $conn,

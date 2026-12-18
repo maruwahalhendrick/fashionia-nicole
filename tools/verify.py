@@ -1,4 +1,4 @@
-import http.cookiejar, os, re, sqlite3, subprocess, sys, tempfile, time, urllib.parse, urllib.request
+import http.cookiejar, os, re, shutil, sqlite3, subprocess, sys, tempfile, time, urllib.parse, urllib.request
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -64,6 +64,23 @@ try:
     s, _, h = req(guest, "/")
     check("guest can view catalog", s == 200 and "Elegant Women Outfit" in h and "Semua Produk" in h)
     check("homepage shows crossed original price and discounted price", 'class="price-original"' in h and 'class="price-sale"' in h and "212.500" in h)
+    check("catalog includes 20 new products", "Floral Midi Dress" in h and "Classic Baseball Cap" in h)
+    low = q("select product_name from products order by price asc, product_id desc limit 1")[0]["product_name"]
+    high = q("select product_name from products order by price desc, product_id desc limit 1")[0]["product_name"]
+    _, _, hs = req(guest, "/?sort=price_asc")
+    check("catalog sort price_asc orders low to high", hs.find(low) != -1 and hs.find(high) != -1 and hs.find(low) < hs.find(high))
+    _, _, hf = req(guest, "/?min_price=300000&max_price=350000")
+    check("catalog price filter keeps in-range products only", "Structured Tote Bag" in hf and "Classic Baseball Cap" not in hf and "Suede Ankle Boots" not in hf)
+    _, _, hc = req(guest, "/?category=1&search=Women&sort=price_asc")
+    check("catalog filter form keeps category and search", 'name="category" value="1"' in hc and 'name="search" value="Women"' in hc and "Elegant Women Outfit" in hc)
+    _, _, hg = req(guest, "/product_details.php?id=16")
+    check("product detail gallery has thumbnails and prev/next", "data-gallery-thumb" in hg and "data-gallery-prev" in hg and "data-gallery-next" in hg and "prod_women_dress_alt.jpg" in hg)
+    _, _, h = req(guest, "/product_details.php?id=34")
+    check("accessory detail uses One Size variant", 'value="One Size"' in h and 'value="S"' not in h)
+    _, _, h = req(guest, "/product_details.php?id=33")
+    check("bag detail uses Medium variant", 'value="Medium"' in h and 'value="S"' not in h)
+    _, _, h = req(guest, "/product_details.php?id=27")
+    check("shoes detail uses EU sizes 38-42", 'value="38"' in h and 'value="42"' in h and 'value="XL"' not in h)
     _, _, h = req(guest, "/product_details.php?id=1")
     check("product detail has S-XL prices and color variants", 'name="selected_size"' in h and 'value="XL"' in h and 'data-original="280000"' in h and 'name="selected_color"' in h and 'value="Black"' in h)
     s, hd, _ = req(guest, "/checkout.php")
@@ -99,11 +116,13 @@ try:
     cart_ids = re.findall(r'name="cart_item_ids\[\]" value="(\d+)"', h)
     check("cart has checkbox per item for selecting checkout items", len(cart_ids) == 2 and 'form="checkout_form"' in h)
     check("cart shows selected variant and discounted price", "Ukuran: S" in h and "Warna: Black" in h and "212.500" in h)
+    check("cart shows product thumbnail", 'class="cart-thumb"' in h and "img/women1.jpeg" in h)
     s, hd, _ = req(cu, "/checkout.php", [("csrf_token", t)] + [("cart_item_ids[]", i) for i in cart_ids])
     check("checkout with selected cart items opens checkout", s == 302 and hd.get("Location") == "checkout.php")
     _, _, h = req(cu, "/checkout.php"); t = tok(h)
     check("checkout has radio payment_method + voucher_code field",
           'type="radio"' in h and 'name="payment_method"' in h and 'name="voucher_code"' in h and 'name="csrf_token"' in h)
+    check("checkout shows product thumbnail", 'class="cart-thumb"' in h and "img/women1.jpeg" in h)
     order_ids = re.findall(r'name="cart_item_ids\[\]" value="(\d+)"', h)
     s, hd, _ = req(cu, "/place_order.php", [("csrf_token", t), ("recipient_name", "QA"), ("phone", "0812"),
                                             ("full_address", "Jl Uji"), ("city", "Sukabumi"),
@@ -113,6 +132,10 @@ try:
     num = hd["Location"].split("order=")[1]
     check("stock product1 15->13", q("select stock from products where product_id=1")[0]["stock"] == 13)
     check("stock product2 15->12 (qty 3)", q("select stock from products where product_id=2")[0]["stock"] == 12)
+    _, _, h = req(cu, "/")
+    sold1 = q("select coalesce(sum(oi.quantity),0) as c from order_items oi join orders o on oi.order_id=o.order_id where oi.product_id=1 and o.order_status <> 'Cancelled'")[0]["c"]
+    sold2 = q("select coalesce(sum(oi.quantity),0) as c from order_items oi join orders o on oi.order_id=o.order_id where oi.product_id=2 and o.order_status <> 'Cancelled'")[0]["c"]
+    check("catalog shows sold count from non-cancelled orders", f"{sold1} terjual" in h and f"{sold2} terjual" in h)
     o = q("select * from orders where order_number=?", (num,))[0]
     check("promo price + voucher 10% = 87500 / total 787500", abs(o["discount_amount"] - 87500) < .01 and abs(o["total_amount"] - 787500) < .01)
     for p in (f"/order_success.php?order={num}", "/my_orders.php", f"/track_order.php?order={num}"):
@@ -131,6 +154,14 @@ try:
     p3 = q("select product_name from products where product_id=3")[0]["product_name"]
     p4 = q("select product_name from products where product_id=4")[0]["product_name"]
     check("checkout shows only selected item", p3 in h and p4 not in h)
+    orders_before = len(q("select * from orders"))
+    s_bad, hd_bad, _ = req(cu, "/place_order.php", [("csrf_token", t), ("recipient_name", "QA"), ("phone", "0812"),
+                                                   ("full_address", "Jl Uji"), ("city", "Sukabumi"),
+                                                   ("payment_method", "COD"), ("voucher_code", "INVALIDVOUCHER"),
+                                                   ("cart_item_ids[]", str(pick))])
+    check("invalid voucher rejected inside transaction without creating order",
+          s_bad == 302 and hd_bad.get("Location") == "checkout.php" and len(q("select * from orders")) == orders_before)
+    _, _, h = req(cu, "/checkout.php"); t = tok(h)
     s, hd, _ = req(cu, "/place_order.php", [("csrf_token", t), ("recipient_name", "QA"), ("phone", "0812"),
                                             ("full_address", "Jl Uji"), ("city", "Sukabumi"),
                                             ("payment_method", "COD"), ("voucher_code", "")]
@@ -142,6 +173,25 @@ try:
           s == 302 and partial_num != "" and [r["product_id"] for r in left] == [4])
     ordered = q("select oi.product_id from order_items oi join orders o on oi.order_id=o.order_id where o.order_number=?", (partial_num,))
     check("partial order items match selection", [r["product_id"] for r in ordered] == [3])
+
+    _, _, h = req(cu, "/product_details.php?id=34"); t = tok(h)
+    s, hd, _ = req(cu, "/add_to_cart.php", {"csrf_token": t, "product_id": "34", "quantity": "1", "selected_size": "One Size", "selected_color": "Silver"})
+    _, _, h = req(cu, "/cart.php")
+    check("add to cart accepts free size label One Size", s == 302 and "Ukuran: One Size" in h)
+
+    _, _, hb = req(cu, "/?sort=best_seller")
+    p1n = q("select product_name from products where product_id=1")[0]["product_name"]
+    p2n = q("select product_name from products where product_id=2")[0]["product_name"]
+    check("catalog sort best_seller orders by sold count", hb.find(p2n) != -1 and hb.find(p1n) != -1 and hb.find(p2n) < hb.find(p1n))
+
+    for size, qty in (("S", "5"), ("M", "8")):
+        _, _, h = req(cu, "/product_details.php?id=1"); t = tok(h)
+        req(cu, "/add_to_cart.php", {"csrf_token": t, "product_id": "1", "quantity": qty, "selected_size": size, "selected_color": "Black"})
+    _, _, h = req(cu, "/cart.php"); t = tok(h)
+    mid = q("select ci.cart_item_id from cart_items ci join carts c on ci.cart_id=c.cart_id join users u on c.user_id=u.user_id where u.email='qa.cust@t.test' and ci.product_id=1 and ci.selected_size='M' order by ci.cart_item_id desc limit 1")[0]["cart_item_id"]
+    s, hd, _ = req(cu, "/update_cart.php", {"csrf_token": t, "cart_item_id": str(mid), "quantity": "9"})
+    check("update_cart rejects quantity above total stock across variants",
+          s == 302 and hd.get("Location") == "cart.php?error=stock" and q("select quantity from cart_items where cart_item_id=?", (mid,))[0]["quantity"] == 8)
 
     ad = client()
     _, _, h = req(ad, "/login.php"); t = tok(h)
@@ -176,6 +226,23 @@ try:
     _, _, h = req(ad, "/admin/products.php"); t = tok(h)
     check("products view has multipart form + csrf + cost_price", "multipart/form-data" in h and 'name="cost_price"' in h and 'name="csrf_token"' in h)
     check("products view has size price and color variant fields", 'name="variant_price[S]"' in h and 'name="variant_price[XL]"' in h and 'name="colors"' in h)
+    _, _, h = req(ad, "/admin/products.php?edit=16"); t = tok(h)
+    check("admin edit shows gallery upload multiple + delete per photo",
+          'name="gallery_images[]"' in h and "multiple" in h and "delete_gallery_image" in h and "prod_women_dress_alt.jpg" in h)
+    _, _, h = req(ad, "/admin/products.php?edit=34")
+    check("admin edit keeps free size label One Size", 'name="variant_price[One Size]"' in h and 'name="variant_price[S]"' not in h)
+    tmp_img = REPO / "img" / "qa_temp_gallery.jpg"
+    shutil.copy(REPO / "img" / "prod_women_dress.jpg", tmp_img)
+    c = sqlite3.connect(DB)
+    cur = c.execute("insert into product_images (product_id, image_name) values (16, 'qa_temp_gallery.jpg')")
+    tmp_id = cur.lastrowid
+    c.commit(); c.close()
+    _, _, h = req(ad, "/admin/products.php?edit=16"); t = tok(h)
+    s, hd, _ = req(ad, "/admin/products.php", {"csrf_token": t, "action": "delete_gallery_image", "product_id": "16", "image_id": str(tmp_id)})
+    check("delete_gallery_image removes row and file",
+          s == 302 and len(q("select * from product_images where image_id=?", (tmp_id,))) == 0 and not tmp_img.exists())
+    if tmp_img.exists():
+        tmp_img.unlink()
     _, _, h = req(ad, "/admin/marketing.php"); t = tok(h)
     check("marketing promotion form has product scope select", 'name="product_id"' in h and "Semua Produk" in h)
     req(ad, "/admin/marketing.php", {"csrf_token": t, "add_voucher": "1", "voucher_code": "QA20", "discount_type": "percentage", "discount_value": "20",

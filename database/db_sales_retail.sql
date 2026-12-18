@@ -246,7 +246,27 @@ INSERT INTO `products` (`product_id`, `category_id`, `product_name`, `descriptio
 (12, 4, 'Classic Fashion Bag', 'Complete your outfit.', 280000.00, 172000.00, 15, 'bags2.jpeg', '2026-12-05 08:35:13'),
 (13, 4, 'Black Luxury Handbag', 'Simple and elegant design.', 350000.00, 215000.00, 15, 'bags3.jpeg', '2026-12-05 08:35:13'),
 (14, 5, 'Mens Accessories Set', 'Stylish everyday essentials.', 180000.00, 110000.00, 15, 'accessories1.jpeg', '2026-12-05 08:35:13'),
-(15, 5, 'Womens Accessories Set', 'Beautiful jewellery and accessories.', 200000.00, 125000.00, 15, 'accessories2.jpeg', '2026-12-05 08:35:13');
+(15, 5, 'Womens Accessories Set', 'Beautiful jewellery and accessories.', 200000.00, 125000.00, 15, 'accessories2.jpeg', '2026-12-05 08:35:13'),
+(16, 1, 'Floral Midi Dress', 'Dress midi motif bunga dengan potongan lembut untuk acara santai maupun semi-formal.', 275000.00, 170000.00, 18, 'prod_women_dress.jpg', '2026-12-17 10:00:00'),
+(17, 1, 'Linen Blend Blouse', 'Blouse linen blend yang ringan dan adem untuk aktivitas harian.', 195000.00, 120000.00, 22, 'prod_women_blouse.jpg', '2026-12-17 10:00:00'),
+(18, 1, 'Tailored Women Blazer', 'Blazer wanita berpotongan rapi untuk tampilan profesional.', 385000.00, 240000.00, 12, 'prod_women_blazer.jpg', '2026-12-17 10:00:00'),
+(19, 1, 'Pleated Midi Skirt', 'Rok midi plisket yang mudah dipadukan dengan atasan favorit.', 215000.00, 133000.00, 20, 'prod_women_skirt.jpg', '2026-12-17 10:00:00'),
+(20, 1, 'Ribbed Knit Cardigan', 'Cardigan rajut ribbed yang nyaman untuk cuaca sejuk.', 185000.00, 115000.00, 25, 'prod_women_cardigan.jpg', '2026-12-17 10:00:00'),
+(21, 1, 'Satin Wrap Set', 'Setelan satin blouse dan celana dengan siluet elegan.', 320000.00, 198000.00, 4, 'prod_women_set.jpg', '2026-12-17 10:00:00'),
+(22, 2, 'Oxford Cotton Shirt', 'Kemeja oxford katun premium untuk kerja dan acara formal.', 245000.00, 152000.00, 20, 'prod_men_shirt.jpg', '2026-12-17 10:00:00'),
+(23, 2, 'Heavyweight Crew T-Shirt', 'Kaos crew neck bahan tebal yang nyaman dan tidak mudah melar.', 135000.00, 84000.00, 30, 'prod_men_tshirt.jpg', '2026-12-17 10:00:00'),
+(24, 2, 'Bomber Men Jacket', 'Jaket bomber pria dengan bahan ringan dan potongan modern.', 395000.00, 245000.00, 11, 'prod_men_jacket.jpg', '2026-12-17 10:00:00'),
+(25, 2, 'Slim Chino Pants', 'Celana chino slim fit yang rapi untuk gaya kasual maupun kerja.', 225000.00, 140000.00, 16, 'prod_men_chinos.jpg', '2026-12-17 10:00:00'),
+(26, 2, 'Pique Polo Shirt', 'Polo shirt pique dengan kerah rapi dan bahan breathable.', 175000.00, 108000.00, 24, 'prod_men_polo.jpg', '2026-12-17 10:00:00'),
+(27, 3, 'Canvas Low Sneakers', 'Sneakers kanvas low-top yang ringan untuk pemakaian harian.', 265000.00, 164000.00, 14, 'prod_shoes_canvas.jpg', '2026-12-17 10:00:00'),
+(28, 3, 'Leather Penny Loafers', 'Sepatu loafers kulit dengan sol nyaman untuk acara formal.', 345000.00, 214000.00, 10, 'prod_shoes_loafers.jpg', '2026-12-17 10:00:00'),
+(29, 3, 'Comfort Strap Sandals', 'Sandal berstrap dengan bantalan empuk untuk jalan seharian.', 185000.00, 115000.00, 18, 'prod_shoes_sandals.jpg', '2026-12-17 10:00:00'),
+(30, 3, 'Suede Ankle Boots', 'Boots ankle suede dengan gaya klasik untuk musim hujan dan dingin.', 425000.00, 264000.00, 0, 'prod_shoes_boots.jpg', '2026-12-17 10:00:00'),
+(31, 4, 'Structured Tote Bag', 'Tote bag berstruktur dengan ruang luas untuk kerja dan kuliah.', 315000.00, 195000.00, 13, 'prod_bags_tote.jpg', '2026-12-17 10:00:00'),
+(32, 4, 'Mini Sling Bag', 'Sling bag mungil dengan tali adjustable untuk barang esensial.', 195000.00, 121000.00, 21, 'prod_bags_sling.jpg', '2026-12-17 10:00:00'),
+(33, 4, 'Everyday Backpack', 'Backpack harian dengan kompartemen laptop dan bahan tahan air.', 275000.00, 170000.00, 5, 'prod_bags_backpack.jpg', '2026-12-17 10:00:00'),
+(34, 5, 'Minimalist Wrist Watch', 'Jam tangan minimalis dengan tali kulit dan tampilan bersih.', 295000.00, 183000.00, 12, 'prod_acc_watch.jpg', '2026-12-17 10:00:00'),
+(35, 5, 'Classic Baseball Cap', 'Topi baseball klasik dengan bahan katun yang nyaman.', 115000.00, 71000.00, 28, 'prod_acc_cap.jpg', '2026-12-17 10:00:00');
 
 -- --------------------------------------------------------
 
@@ -259,6 +279,34 @@ CREATE TABLE `product_images` (
   `product_id` int(11) NOT NULL,
   `image_name` varchar(255) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Dumping data for table `product_images`
+--
+
+INSERT INTO `product_images` (`image_id`, `product_id`, `image_name`) VALUES
+(1, 1, 'women1_alt.jpeg'),
+(2, 11, 'bags1_alt.jpeg'),
+(3, 16, 'prod_women_dress_alt.jpg'),
+(4, 17, 'prod_women_blouse_alt.jpg'),
+(5, 18, 'prod_women_blazer_alt.jpg'),
+(6, 19, 'prod_women_skirt_alt.jpg'),
+(7, 20, 'prod_women_cardigan_alt.jpg'),
+(8, 21, 'prod_women_set_alt.jpg'),
+(9, 22, 'prod_men_shirt_alt.jpg'),
+(10, 23, 'prod_men_tshirt_alt.jpg'),
+(11, 24, 'prod_men_jacket_alt.jpg'),
+(12, 25, 'prod_men_chinos_alt.jpg'),
+(13, 26, 'prod_men_polo_alt.jpg'),
+(14, 27, 'prod_shoes_canvas_alt.jpg'),
+(15, 28, 'prod_shoes_loafers_alt.jpg'),
+(16, 29, 'prod_shoes_sandals_alt.jpg'),
+(17, 30, 'prod_shoes_boots_alt.jpg'),
+(18, 31, 'prod_bags_tote_alt.jpg'),
+(19, 32, 'prod_bags_sling_alt.jpg'),
+(20, 33, 'prod_bags_backpack_alt.jpg'),
+(21, 34, 'prod_acc_watch_alt.jpg'),
+(22, 35, 'prod_acc_cap_alt.jpg');
 
 -- --------------------------------------------------------
 
@@ -284,8 +332,22 @@ CREATE TABLE `promotions` (
 --
 
 INSERT INTO `promotions` (`promotion_id`, `product_id`, `promotion_name`, `description`, `discount_type`, `discount_value`, `start_date`, `end_date`, `status`, `created_at`) VALUES
-(1, NULL, 'New Season Fashion Sale', 'Diskon koleksi terbaru hingga 15% untuk semua kategori.', 'percentage', 15.00, '2026-12-01', '2027-12-31', 'active', '2026-12-15 17:00:00'),
-(2, NULL, 'Payday Style Deal', 'Potongan langsung Rp 30.000 untuk belanja koleksi pilihan.', 'fixed', 30000.00, '2026-12-01', '2027-12-31', 'active', '2026-12-15 17:00:00');
+(1, 1, 'New Season Fashion Sale', 'Diskon 15% untuk koleksi pilihan.', 'percentage', 15.00, '2026-12-01', '2027-12-31', 'active', '2026-12-15 17:00:00'),
+(2, 2, 'Payday Style Deal', 'Potongan langsung Rp 30.000 untuk koleksi pilihan.', 'fixed', 30000.00, '2026-12-01', '2027-12-31', 'active', '2026-12-15 17:00:00'),
+(3, 3, 'New Season Fashion Sale', 'Diskon 15% untuk koleksi pilihan.', 'percentage', 15.00, '2026-12-01', '2027-12-31', 'active', '2026-12-15 17:00:00'),
+(4, 5, 'New Season Fashion Sale', 'Diskon 15% untuk koleksi pilihan.', 'percentage', 15.00, '2026-12-01', '2027-12-31', 'active', '2026-12-15 17:00:00'),
+(5, 7, 'New Season Fashion Sale', 'Diskon 15% untuk koleksi pilihan.', 'percentage', 15.00, '2026-12-01', '2027-12-31', 'active', '2026-12-15 17:00:00'),
+(6, 11, 'Payday Style Deal', 'Potongan langsung Rp 30.000 untuk koleksi pilihan.', 'fixed', 30000.00, '2026-12-01', '2027-12-31', 'active', '2026-12-15 17:00:00'),
+(7, 13, 'Payday Style Deal', 'Potongan langsung Rp 30.000 untuk koleksi pilihan.', 'fixed', 30000.00, '2026-12-01', '2027-12-31', 'active', '2026-12-15 17:00:00'),
+(8, 16, 'New Season Fashion Sale', 'Diskon 15% untuk koleksi pilihan.', 'percentage', 15.00, '2026-12-01', '2027-12-31', 'active', '2026-12-17 10:00:00'),
+(9, 17, 'Payday Style Deal', 'Potongan langsung Rp 30.000 untuk koleksi pilihan.', 'fixed', 30000.00, '2026-12-01', '2027-12-31', 'active', '2026-12-17 10:00:00'),
+(10, 18, 'New Season Fashion Sale', 'Diskon 15% untuk koleksi pilihan.', 'percentage', 15.00, '2026-12-01', '2027-12-31', 'active', '2026-12-17 10:00:00'),
+(11, 22, 'New Season Fashion Sale', 'Diskon 15% untuk koleksi pilihan.', 'percentage', 15.00, '2026-12-01', '2027-12-31', 'active', '2026-12-17 10:00:00'),
+(12, 23, 'Payday Style Deal', 'Potongan langsung Rp 30.000 untuk koleksi pilihan.', 'fixed', 30000.00, '2026-12-01', '2027-12-31', 'active', '2026-12-17 10:00:00'),
+(13, 27, 'New Season Fashion Sale', 'Diskon 15% untuk koleksi pilihan.', 'percentage', 15.00, '2026-12-01', '2027-12-31', 'active', '2026-12-17 10:00:00'),
+(14, 28, 'Payday Style Deal', 'Potongan langsung Rp 30.000 untuk koleksi pilihan.', 'fixed', 30000.00, '2026-12-01', '2027-12-31', 'active', '2026-12-17 10:00:00'),
+(15, 31, 'New Season Fashion Sale', 'Diskon 15% untuk koleksi pilihan.', 'percentage', 15.00, '2026-12-01', '2027-12-31', 'active', '2026-12-17 10:00:00'),
+(16, 32, 'Payday Style Deal', 'Potongan langsung Rp 30.000 untuk koleksi pilihan.', 'fixed', 30000.00, '2026-12-01', '2027-12-31', 'active', '2026-12-17 10:00:00');
 
 -- --------------------------------------------------------
 
@@ -339,7 +401,65 @@ INSERT INTO `product_colors` (`color_id`, `product_id`, `color_name`) VALUES
 (33, 14, 'Silver'),
 (34, 14, 'Black'),
 (35, 15, 'Gold'),
-(36, 15, 'Silver');
+(36, 15, 'Silver'),
+(37, 16, 'Cream'),
+(38, 16, 'Navy'),
+(39, 16, 'Dusty Pink'),
+(40, 17, 'White'),
+(41, 17, 'Sage'),
+(42, 17, 'Black'),
+(43, 18, 'Charcoal'),
+(44, 18, 'Beige'),
+(45, 18, 'Navy'),
+(46, 19, 'Black'),
+(47, 19, 'Olive'),
+(48, 19, 'Mocha'),
+(49, 20, 'Cream'),
+(50, 20, 'Dusty Pink'),
+(51, 20, 'Grey'),
+(52, 21, 'Emerald'),
+(53, 21, 'Black'),
+(54, 21, 'Champagne'),
+(55, 22, 'White'),
+(56, 22, 'Light Blue'),
+(57, 22, 'Black'),
+(58, 23, 'Black'),
+(59, 23, 'White'),
+(60, 23, 'Sand'),
+(61, 24, 'Black'),
+(62, 24, 'Olive'),
+(63, 24, 'Navy'),
+(64, 25, 'Khaki'),
+(65, 25, 'Navy'),
+(66, 25, 'Black'),
+(67, 26, 'Navy'),
+(68, 26, 'White'),
+(69, 26, 'Maroon'),
+(70, 27, 'White'),
+(71, 27, 'Black'),
+(72, 27, 'Navy'),
+(73, 28, 'Brown'),
+(74, 28, 'Black'),
+(75, 29, 'Tan'),
+(76, 29, 'Black'),
+(77, 30, 'Taupe'),
+(78, 30, 'Black'),
+(79, 30, 'Brown'),
+(80, 31, 'Tan'),
+(81, 31, 'Black'),
+(82, 31, 'Cream'),
+(83, 32, 'Black'),
+(84, 32, 'Brown'),
+(85, 32, 'Cream'),
+(86, 33, 'Black'),
+(87, 33, 'Grey'),
+(88, 33, 'Navy'),
+(89, 34, 'Silver'),
+(90, 34, 'Gold'),
+(91, 34, 'Black'),
+(92, 35, 'Black'),
+(93, 35, 'Navy'),
+(94, 35, 'Beige');
 
 -- --------------------------------------------------------
 
@@ -350,7 +470,7 @@ INSERT INTO `product_colors` (`color_id`, `product_id`, `color_name`) VALUES
 CREATE TABLE `product_variants` (
   `variant_id` int(11) NOT NULL,
   `product_id` int(11) NOT NULL,
-  `size` varchar(5) NOT NULL,
+  `size` varchar(20) NOT NULL,
   `price` decimal(12,2) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
@@ -373,7 +493,76 @@ INSERT INTO `product_variants` (`variant_id`, `product_id`, `size`, `price`) VAL
 (45, 12, 'S', 280000.00), (46, 12, 'M', 290000.00), (47, 12, 'L', 300000.00), (48, 12, 'XL', 310000.00),
 (49, 13, 'S', 350000.00), (50, 13, 'M', 360000.00), (51, 13, 'L', 370000.00), (52, 13, 'XL', 380000.00),
 (53, 14, 'S', 180000.00), (54, 14, 'M', 190000.00), (55, 14, 'L', 200000.00), (56, 14, 'XL', 210000.00),
-(57, 15, 'S', 200000.00), (58, 15, 'M', 210000.00), (59, 15, 'L', 220000.00), (60, 15, 'XL', 230000.00);
+(57, 15, 'S', 200000.00), (58, 15, 'M', 210000.00), (59, 15, 'L', 220000.00), (60, 15, 'XL', 230000.00),
+(61, 16, 'S', 275000.00),
+(62, 16, 'M', 285000.00),
+(63, 16, 'L', 295000.00),
+(64, 16, 'XL', 305000.00),
+(65, 17, 'S', 195000.00),
+(66, 17, 'M', 205000.00),
+(67, 17, 'L', 215000.00),
+(68, 17, 'XL', 225000.00),
+(69, 18, 'S', 385000.00),
+(70, 18, 'M', 395000.00),
+(71, 18, 'L', 405000.00),
+(72, 18, 'XL', 415000.00),
+(73, 19, 'S', 215000.00),
+(74, 19, 'M', 225000.00),
+(75, 19, 'L', 235000.00),
+(76, 19, 'XL', 245000.00),
+(77, 20, 'S', 185000.00),
+(78, 20, 'M', 195000.00),
+(79, 20, 'L', 205000.00),
+(80, 20, 'XL', 215000.00),
+(81, 21, 'S', 320000.00),
+(82, 21, 'M', 330000.00),
+(83, 21, 'L', 340000.00),
+(84, 21, 'XL', 350000.00),
+(85, 22, 'S', 245000.00),
+(86, 22, 'M', 255000.00),
+(87, 22, 'L', 265000.00),
+(88, 22, 'XL', 275000.00),
+(89, 23, 'S', 135000.00),
+(90, 23, 'M', 145000.00),
+(91, 23, 'L', 155000.00),
+(92, 23, 'XL', 165000.00),
+(93, 24, 'S', 395000.00),
+(94, 24, 'M', 405000.00),
+(95, 24, 'L', 415000.00),
+(96, 24, 'XL', 425000.00),
+(97, 25, 'S', 225000.00),
+(98, 25, 'M', 235000.00),
+(99, 25, 'L', 245000.00),
+(100, 25, 'XL', 255000.00),
+(101, 26, 'S', 175000.00),
+(102, 26, 'M', 185000.00),
+(103, 26, 'L', 195000.00),
+(104, 26, 'XL', 205000.00),
+(105, 27, '38', 265000.00),
+(106, 27, '39', 275000.00),
+(107, 27, '40', 285000.00),
+(108, 27, '41', 295000.00),
+(109, 27, '42', 305000.00),
+(110, 28, '38', 345000.00),
+(111, 28, '39', 355000.00),
+(112, 28, '40', 365000.00),
+(113, 28, '41', 375000.00),
+(114, 28, '42', 385000.00),
+(115, 29, '38', 185000.00),
+(116, 29, '39', 195000.00),
+(117, 29, '40', 205000.00),
+(118, 29, '41', 215000.00),
+(119, 29, '42', 225000.00),
+(120, 30, '38', 425000.00),
+(121, 30, '39', 435000.00),
+(122, 30, '40', 445000.00),
+(123, 30, '41', 455000.00),
+(124, 30, '42', 465000.00),
+(125, 31, 'One Size', 315000.00),
+(126, 32, 'One Size', 195000.00),
+(127, 33, 'Medium', 275000.00),
+(128, 34, 'One Size', 295000.00),
+(129, 35, 'One Size', 115000.00);
 
 -- --------------------------------------------------------
 
@@ -523,19 +712,19 @@ ALTER TABLE `payments`
   MODIFY `payment_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=7;
 
 ALTER TABLE `products`
-  MODIFY `product_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=16;
+  MODIFY `product_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=36;
 
 ALTER TABLE `product_images`
-  MODIFY `image_id` int(11) NOT NULL AUTO_INCREMENT;
+  MODIFY `image_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=23;
 
 ALTER TABLE `product_colors`
-  MODIFY `color_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=37;
+  MODIFY `color_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=97;
 
 ALTER TABLE `product_variants`
-  MODIFY `variant_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=61;
+  MODIFY `variant_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=130;
 
 ALTER TABLE `promotions`
-  MODIFY `promotion_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
+  MODIFY `promotion_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=18;
 
 ALTER TABLE `users`
   MODIFY `user_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;

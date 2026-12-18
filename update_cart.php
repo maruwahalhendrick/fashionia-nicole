@@ -22,7 +22,7 @@ if ($cartItemId <= 0 || $quantity <= 0) {
     exit();
 }
 
-$sql = 'SELECT ci.product_id, p.stock
+$sql = 'SELECT ci.cart_id, ci.product_id, p.stock
         FROM cart_items ci
         JOIN carts c ON ci.cart_id = c.cart_id
         JOIN products p ON ci.product_id = p.product_id
@@ -40,7 +40,18 @@ if (!$item) {
     exit();
 }
 
-if ($quantity > (int) $item['stock']) {
+$otherQty = 0;
+$sumStmt = mysqli_prepare($conn, 'SELECT COALESCE(SUM(quantity), 0) AS total FROM cart_items WHERE cart_id = ? AND product_id = ? AND cart_item_id <> ?');
+$cartId = (int) $item['cart_id'];
+$productId = (int) $item['product_id'];
+mysqli_stmt_bind_param($sumStmt, 'iii', $cartId, $productId, $cartItemId);
+mysqli_stmt_execute($sumStmt);
+$sumRes = mysqli_stmt_get_result($sumStmt);
+$sumRow = $sumRes ? mysqli_fetch_assoc($sumRes) : null;
+mysqli_stmt_close($sumStmt);
+$otherQty = (int) ($sumRow['total'] ?? 0);
+
+if ($otherQty + $quantity > (int) $item['stock']) {
     header('Location: cart.php?error=stock');
     exit();
 }

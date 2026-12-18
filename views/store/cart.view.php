@@ -39,14 +39,21 @@ $items = $data['items'] ?? [];
                        aria-label="<?= e(t('cart.select_item', [':product' => $item['product_name']])) ?>">
               </td>
               <td>
-                <?= e($item['product_name']) ?>
-                <?php if (!empty($item['selected_size']) || !empty($item['selected_color'])): ?>
-                  <div class="cart-variant">
-                    <?php if (!empty($item['selected_size'])): ?><?= e(t('catalog.size')) ?>: <?= e($item['selected_size']) ?><?php endif; ?>
-                    <?php if (!empty($item['selected_size']) && !empty($item['selected_color'])): ?> · <?php endif; ?>
-                    <?php if (!empty($item['selected_color'])): ?><?= e(t('catalog.color')) ?>: <?= e($item['selected_color']) ?><?php endif; ?>
+                <div class="cart-product">
+                  <?php if (!empty($item['image'])): ?>
+                    <img class="cart-thumb" src="img/<?= e($item['image']) ?>" alt="<?= e($item['product_name']) ?>">
+                  <?php endif; ?>
+                  <div>
+                    <?= e($item['product_name']) ?>
+                    <?php if (!empty($item['selected_size']) || !empty($item['selected_color'])): ?>
+                      <div class="cart-variant">
+                        <?php if (!empty($item['selected_size'])): ?><?= e(t('catalog.size')) ?>: <?= e($item['selected_size']) ?><?php endif; ?>
+                        <?php if (!empty($item['selected_size']) && !empty($item['selected_color'])): ?> · <?php endif; ?>
+                        <?php if (!empty($item['selected_color'])): ?><?= e(t('catalog.color')) ?>: <?= e($item['selected_color']) ?><?php endif; ?>
+                      </div>
+                    <?php endif; ?>
                   </div>
-                <?php endif; ?>
+                </div>
               </td>
               <td data-label="<?= e(t('catalog.price')) ?>">
                 <?php if (!empty($item['has_discount'])): ?>

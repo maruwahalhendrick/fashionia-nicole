@@ -52,10 +52,22 @@ $meetsMinimumMargin = static function (float $price, float $costPrice): bool {
 };
 
 $sizeLabels = ['S', 'M', 'L', 'XL'];
-$parseSizePrices = static function (array $post, float $fallbackPrice) use ($sizeLabels): array {
+$parseSizePrices = static function (array $post, float $fallbackPrice, array $fallbackLabels = []) use ($sizeLabels): array {
     $prices = [];
     $posted = $post['variant_price'] ?? [];
-    foreach ($sizeLabels as $size) {
+    $labels = [];
+    if (is_array($posted)) {
+        foreach (array_keys($posted) as $label) {
+            $label = trim((string) $label);
+            if ($label !== '' && strlen($label) <= 20) {
+                $labels[] = $label;
+            }
+        }
+    }
+    if ($labels === []) {
+        $labels = $fallbackLabels !== [] ? $fallbackLabels : $sizeLabels;
+    }
+    foreach (array_unique($labels) as $size) {
         $raw = is_array($posted) ? ($posted[$size] ?? '') : '';
         $value = is_numeric($raw) && (float) $raw > 0 ? (float) $raw : $fallbackPrice;
         $prices[$size] = round($value, 2);
@@ -71,6 +83,58 @@ $parseColors = static function (string $raw): array {
         }
     }
     return array_slice($colors, 0, 20);
+};
+$normalizeUploads = static function (array $files): array {
+    $out = [];
+    if (!isset($files['name'])) {
+        return $out;
+    }
+    if (!is_array($files['name'])) {
+        return [$files];
+    }
+    foreach ($files['name'] as $i => $name) {
+        $out[] = [
+            'name' => $name,
+            'type' => $files['type'][$i] ?? '',
+            'tmp_name' => $files['tmp_name'][$i] ?? '',
+            'error' => $files['error'][$i] ?? UPLOAD_ERR_NO_FILE,
+            'size' => $files['size'][$i] ?? 0,
+        ];
+    }
+    return $out;
+};
+$saveGalleryUploads = static function ($conn, int $productId, array $files) use ($normalizeUploads, $handleImageUpload): ?string {
+    $error = null;
+    $ins = mysqli_prepare($conn, 'INSERT INTO product_images (product_id, image_name) VALUES (?, ?)');
+    foreach ($normalizeUploads($files) as $file) {
+        if ((int) ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+            continue;
+        }
+        $upload = $handleImageUpload($file);
+        if (!$upload['ok']) {
+            $error = (string) $upload['error'];
+            continue;
+        }
+        if ($upload['filename'] !== null) {
+            $name = (string) $upload['filename'];
+            mysqli_stmt_bind_param($ins, 'is', $productId, $name);
+            mysqli_stmt_execute($ins);
+        }
+    }
+    mysqli_stmt_close($ins);
+    return $error;
+};
+$deleteGalleryImages = static function ($conn, int $productId, array $imageIds): void {
+    $ids = array_values(array_unique(array_filter(array_map('intval', $imageIds), static fn (int $id): bool => $id > 0)));
+    if ($ids === []) {
+        return;
+    }
+    $del = mysqli_prepare($conn, 'DELETE FROM product_images WHERE product_id = ? AND image_id = ?');
+    foreach ($ids as $imageId) {
+        mysqli_stmt_bind_param($del, 'ii', $productId, $imageId);
+        mysqli_stmt_execute($del);
+    }
+    mysqli_stmt_close($del);
 };
 $saveVariantsAndColors = static function ($conn, int $productId, array $sizePrices, array $colors): void {
     $delV = mysqli_prepare($conn, 'DELETE FROM product_variants WHERE product_id = ?');
@@ -139,7 +203,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (mysqli_stmt_execute($stmt)) {
                     $newProductId = (int) mysqli_insert_id($conn);
                     $saveVariantsAndColors($conn, $newProductId, $sizePrices, $colors);
-                    set_flash('success', t('flash.product.created', [':name' => $name]));
+                    $galleryError = $saveGalleryUploads($conn, $newProductId, $_FILES['gallery_images'] ?? []);
+                    if ($galleryError !== null) {
+                        set_flash('error', $galleryError);
+                    } else {
+                        set_flash('success', t('flash.product.created', [':name' => $name]));
+                    }
                 } else {
                     set_flash('error', t('flash.product.failed_create'));
                 }
@@ -158,7 +227,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $basePrice = (float) ($_POST['price'] ?? -1);
         $costPrice = (float) ($_POST['cost_price'] ?? 0);
         $stock = (int) ($_POST['stock'] ?? -1);
-        $sizePrices = $parseSizePrices($_POST, max(0.0, $basePrice));
+        $existingSizeLabels = $productId > 0 ? array_keys(get_product_size_prices($conn, $productId)) : [];
+        $sizePrices = $parseSizePrices($_POST, max(0.0, $basePrice), $existingSizeLabels);
         $colors = $parseColors((string) ($_POST['colors'] ?? ''));
         $price = min($sizePrices);
         $marginsOk = $meetsMinimumMargin($price, $costPrice);
@@ -197,7 +267,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     mysqli_stmt_bind_param($stmt, 'issddisi', $categoryId, $name, $desc, $price, $costPrice, $stock, $image, $productId);
                     if (mysqli_stmt_execute($stmt)) {
                         $saveVariantsAndColors($conn, $productId, $sizePrices, $colors);
-                        set_flash('success', t('flash.product.updated', [':name' => $name]));
+                        $removeImages = $_POST['remove_images'] ?? [];
+                        if (is_array($removeImages)) {
+                            $deleteGalleryImages($conn, $productId, $removeImages);
+                        }
+                        $galleryError = $saveGalleryUploads($conn, $productId, $_FILES['gallery_images'] ?? []);
+                        if ($galleryError !== null) {
+                            set_flash('error', $galleryError);
+                        } else {
+                            set_flash('success', t('flash.product.updated', [':name' => $name]));
+                        }
                     } else {
                         set_flash('error', t('flash.product.failed_update'));
                     }
@@ -206,6 +285,64 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
         header('Location: products.php');
+        exit();
+    }
+
+    if ($action === 'delete_gallery_image') {
+        $productId = (int) ($_POST['product_id'] ?? 0);
+        $imageId = (int) ($_POST['image_id'] ?? 0);
+        if ($productId <= 0 || $imageId <= 0) {
+            set_flash('error', t('flash.product.invalid_id'));
+            header('Location: products.php');
+            exit();
+        }
+
+        $gStmt = mysqli_prepare($conn, 'SELECT image_name FROM product_images WHERE image_id = ? AND product_id = ?');
+        mysqli_stmt_bind_param($gStmt, 'ii', $imageId, $productId);
+        mysqli_stmt_execute($gStmt);
+        $gRes = mysqli_stmt_get_result($gStmt);
+        $gRow = $gRes ? mysqli_fetch_assoc($gRes) : null;
+        mysqli_stmt_close($gStmt);
+
+        if (!$gRow) {
+            set_flash('error', t('flash.product.gallery_not_found'));
+            header('Location: products.php?edit=' . $productId);
+            exit();
+        }
+
+        $delStmt = mysqli_prepare($conn, 'DELETE FROM product_images WHERE image_id = ? AND product_id = ?');
+        mysqli_stmt_bind_param($delStmt, 'ii', $imageId, $productId);
+        mysqli_stmt_execute($delStmt);
+        $deleted = mysqli_stmt_affected_rows($delStmt);
+        mysqli_stmt_close($delStmt);
+
+        if ($deleted > 0) {
+            $imageName = basename((string) $gRow['image_name']);
+            $inGallery = mysqli_prepare($conn, 'SELECT COUNT(*) AS cnt FROM product_images WHERE image_name = ?');
+            mysqli_stmt_bind_param($inGallery, 's', $imageName);
+            mysqli_stmt_execute($inGallery);
+            $inGalleryRes = mysqli_stmt_get_result($inGallery);
+            $inGalleryRow = $inGalleryRes ? mysqli_fetch_assoc($inGalleryRes) : null;
+            mysqli_stmt_close($inGallery);
+
+            $inMain = mysqli_prepare($conn, 'SELECT COUNT(*) AS cnt FROM products WHERE image = ?');
+            mysqli_stmt_bind_param($inMain, 's', $imageName);
+            mysqli_stmt_execute($inMain);
+            $inMainRes = mysqli_stmt_get_result($inMain);
+            $inMainRow = $inMainRes ? mysqli_fetch_assoc($inMainRes) : null;
+            mysqli_stmt_close($inMain);
+
+            if ((int) ($inGalleryRow['cnt'] ?? 0) === 0 && (int) ($inMainRow['cnt'] ?? 0) === 0) {
+                $filePath = APP_ROOT . '/img/' . $imageName;
+                if ($imageName !== '' && basename($imageName) === $imageName && is_file($filePath)) {
+                    @unlink($filePath);
+                }
+            }
+            set_flash('success', t('flash.product.gallery_deleted'));
+        } else {
+            set_flash('error', t('flash.product.gallery_delete_failed'));
+        }
+        header('Location: products.php?edit=' . $productId);
         exit();
     }
 
@@ -313,6 +450,7 @@ mysqli_stmt_close($stmt);
 $editingProduct = null;
 $editingVariants = [];
 $editingColors = '';
+$editingGallery = [];
 $editId = isset($_GET['edit']) ? (int) $_GET['edit'] : 0;
 if ($editId > 0) {
     $eStmt = mysqli_prepare($conn, 'SELECT * FROM products WHERE product_id = ?');
@@ -326,6 +464,10 @@ if ($editId > 0) {
     if ($editingProduct) {
         $editingVariants = get_product_size_prices($conn, $editId);
         $editingColors = implode(', ', get_product_colors($conn, $editId));
+        $gRes = mysqli_query($conn, 'SELECT image_id, image_name FROM product_images WHERE product_id = ' . (int) $editId . ' ORDER BY image_id ASC');
+        while ($gRes && ($gRow = mysqli_fetch_assoc($gRes))) {
+            $editingGallery[] = $gRow;
+        }
     }
 }
 
@@ -335,6 +477,7 @@ return [
     'editing_product' => $editingProduct,
     'editing_variants' => $editingVariants,
     'editing_colors' => $editingColors,
+    'editing_gallery' => $editingGallery,
     'filters' => [
         'search' => $search,
         'category' => $categoryId,

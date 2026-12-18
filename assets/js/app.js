@@ -247,3 +247,55 @@ document.addEventListener('DOMContentLoaded', () => {
     if (e.key === 'Escape') hideBox();
   });
 });
+
+/* Checkout voucher picker */
+document.addEventListener('DOMContentLoaded', () => {
+  const cards = [...document.querySelectorAll('[data-voucher-code]')];
+  if (!cards.length) return;
+  const input = document.getElementById(cards[0].dataset.voucherTarget || 'voucher_code');
+  if (!input) return;
+  const syncActive = () => {
+    const value = input.value.trim().toUpperCase();
+    cards.forEach((card) => {
+      card.classList.toggle('active', (card.dataset.voucherCode || '').toUpperCase() === value);
+    });
+  };
+  cards.forEach((card) => {
+    card.addEventListener('click', () => {
+      input.value = card.dataset.voucherCode || '';
+      syncActive();
+      input.focus();
+    });
+  });
+  input.addEventListener('input', syncActive);
+  syncActive();
+});
+
+/* Product detail image gallery */
+document.addEventListener('DOMContentLoaded', () => {
+  const main = document.querySelector('[data-gallery-main]');
+  const thumbs = [...document.querySelectorAll('[data-gallery-thumb]')];
+  if (!main || thumbs.length < 2) return;
+  const prev = document.querySelector('[data-gallery-prev]');
+  const next = document.querySelector('[data-gallery-next]');
+  let current = 0;
+
+  const show = (index) => {
+    current = (index + thumbs.length) % thumbs.length;
+    const thumb = thumbs[current];
+    main.src = thumb.dataset.galleryThumb || thumb.src;
+    thumbs.forEach((t, i) => t.classList.toggle('active', i === current));
+  };
+
+  thumbs.forEach((thumb, index) => {
+    thumb.addEventListener('click', () => show(index));
+  });
+  if (prev) prev.addEventListener('click', () => show(current - 1));
+  if (next) next.addEventListener('click', () => show(current + 1));
+  document.addEventListener('keydown', (event) => {
+    const tag = (event.target && event.target.tagName) || '';
+    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return;
+    if (event.key === 'ArrowLeft') show(current - 1);
+    if (event.key === 'ArrowRight') show(current + 1);
+  });
+});
