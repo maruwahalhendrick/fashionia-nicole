@@ -789,7 +789,7 @@ CREATE TABLE `users` (
 --
 
 INSERT INTO `users` (`user_id`, `full_name`, `email`, `password`, `phone`, `role`, `created_at`) VALUES
-(2, 'Fashionia Admin', 'admin@fashionia.com', '$2y$10$6y04kTX2zy.EDCyTdCVOKedwGf6TFMaTZ4ytGDlNPc4uaU4Q7wGTy', '081234567890', 'admin', '2026-12-04 18:22:16'),
+(2, 'Fashionia Admin', 'admin@fashionia.com', '$2y$10$1Athns4km.vS552IV6KJjOpNcbkQWHYH2MOERZXo4.b0jT/ak7tEa', '081234567890', 'admin', '2026-12-04 18:22:16'),
 (3, 'Dorsila', 'dorsilaassem@gmail.com', '$2y$10$nX.XbxuM6iB6KIS879N.Ged0VOGxDqQHvKzfLKHdIPz0EIC.d4Gse', '08138323585', 'customer', '2026-12-07 21:14:45'),
 (4, 'sila assem', 'boskinicole973@gmail.com', '$2y$10$ckqDFTuIZzvrfx/dzI7Yb..c4qBVn/cUwpO1GVnAzO.DeSdTZHVui', '08138323585', 'customer', '2026-12-07 21:18:55');
 
