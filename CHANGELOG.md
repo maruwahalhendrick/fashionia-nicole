@@ -2,6 +2,11 @@
 
 All notable system updates for the Fashionia thesis project are documented in this file.
 
+## [v14] 2026-12-18
+- Added sales charts to the admin dashboard: 14-day revenue and profit trend, order status donut, payment method breakdown, and top products by item revenue.
+- Added Average Order Value and Profit Margin KPI cards using paid, non-cancelled orders.
+- Added bilingual English/Indonesian labels and responsive, print-safe chart styles without external libraries.
+
 ## [v13] 2026-12-18 (Commit `668c56c`, `5ac01c4`)
 - Standardized variant sizes across legacy products: `#8` and `#10` to EU `38` to `42`, `#9` heels to EU `36` to `40`, and `#11` to `#15` bags and accessories to `One Size` (`database/migration_v13.sql`).
 - Synced default PDP color selection with each product's catalog card image.

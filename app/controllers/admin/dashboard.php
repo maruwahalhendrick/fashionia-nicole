@@ -77,37 +77,121 @@ while ($lsRes && ($row = mysqli_fetch_assoc($lsRes))) {
     $lowStockProducts[] = $row;
 }
 
+// Daily revenue, profit, and paid order count for the last 14 days.
 $dailySales = [];
+$days = 14;
+$today = new DateTimeImmutable('today');
+$startDay = $today->modify('-' . ($days - 1) . ' days');
+for ($i = 0; $i < $days; $i++) {
+    $date = $startDay->modify('+' . $i . ' days')->format('Y-m-d');
+    $dailySales[$date] = [
+        'date' => $date,
+        'label' => date('d/m', strtotime($date)),
+        'orders' => 0,
+        'revenue' => 0.0,
+        'profit' => 0.0,
+    ];
+}
+$dailyStartSql = $startDay->format('Y-m-d');
 $dsRes = mysqli_query(
     $conn,
-    "SELECT DATE(o.created_at) AS sale_date,
-            COUNT(*) AS order_count,
-            COALESCE(SUM(o.total_amount), 0) AS revenue
+    "SELECT o.order_id, DATE(o.created_at) AS sale_date, o.total_amount,
+            COALESCE(SUM(
+                (CASE WHEN oi.cost_price > 0 THEN oi.cost_price ELSE COALESCE(pr.cost_price, 0) END) * oi.quantity
+            ), 0) AS cogs
      FROM orders o
+     LEFT JOIN order_items oi ON o.order_id = oi.order_id
+     LEFT JOIN products pr ON oi.product_id = pr.product_id
      WHERE o.order_status != 'Cancelled'
        AND EXISTS (
            SELECT 1 FROM payments p
            WHERE p.order_id = o.order_id AND p.payment_status = 'Paid'
        )
-     GROUP BY DATE(o.created_at)
-     ORDER BY sale_date DESC
-     LIMIT 7"
+       AND DATE(o.created_at) >= '{$dailyStartSql}'
+     GROUP BY o.order_id, DATE(o.created_at), o.total_amount"
 );
 while ($dsRes && ($row = mysqli_fetch_assoc($dsRes))) {
-    $dailySales[] = $row;
+    $date = (string) $row['sale_date'];
+    if (!isset($dailySales[$date])) {
+        continue;
+    }
+    $revenue = (float) $row['total_amount'];
+    $cogs = (float) ($row['cogs'] ?? 0);
+    $dailySales[$date]['orders']++;
+    $dailySales[$date]['revenue'] = round($dailySales[$date]['revenue'] + $revenue, 2);
+    $dailySales[$date]['profit'] = round($dailySales[$date]['profit'] + ($revenue - $cogs), 2);
 }
-$dailySales = array_reverse($dailySales);
+$dailySales = array_values($dailySales);
+
+// Paid, non-cancelled orders grouped by payment method.
+$paymentMethods = [];
+$pmRes = mysqli_query(
+    $conn,
+    "SELECT COALESCE(p.payment_method, 'Unknown') AS payment_method,
+            COUNT(DISTINCT p.order_id) AS order_count,
+            COALESCE(SUM(o.total_amount), 0) AS revenue
+     FROM payments p
+     JOIN orders o ON p.order_id = o.order_id
+     WHERE p.payment_status = 'Paid'
+       AND o.order_status != 'Cancelled'
+     GROUP BY p.payment_method
+     ORDER BY revenue DESC"
+);
+while ($pmRes && ($row = mysqli_fetch_assoc($pmRes))) {
+    $paymentMethods[] = [
+        'payment_method' => (string) $row['payment_method'],
+        'order_count' => (int) $row['order_count'],
+        'revenue' => round((float) $row['revenue'], 2),
+    ];
+}
+
+// Top five products by item revenue from paid, non-cancelled orders.
+$topProducts = [];
+$tpRes = mysqli_query(
+    $conn,
+    "SELECT oi.product_id, oi.product_name,
+            COALESCE(SUM(oi.quantity), 0) AS units_sold,
+            COALESCE(SUM(oi.quantity * oi.price), 0) AS revenue,
+            COALESCE(SUM(
+                (CASE WHEN oi.cost_price > 0 THEN oi.cost_price ELSE COALESCE(pr.cost_price, 0) END) * oi.quantity
+            ), 0) AS cogs
+     FROM order_items oi
+     JOIN orders o ON oi.order_id = o.order_id
+     LEFT JOIN products pr ON oi.product_id = pr.product_id
+     WHERE o.order_status != 'Cancelled'
+       AND EXISTS (
+           SELECT 1 FROM payments pay
+           WHERE pay.order_id = o.order_id AND pay.payment_status = 'Paid'
+       )
+     GROUP BY oi.product_id, oi.product_name
+     ORDER BY revenue DESC
+     LIMIT 5"
+);
+while ($tpRes && ($row = mysqli_fetch_assoc($tpRes))) {
+    $revenue = (float) $row['revenue'];
+    $cogs = (float) $row['cogs'];
+    $topProducts[] = [
+        'product_id' => (int) ($row['product_id'] ?? 0),
+        'product_name' => (string) $row['product_name'],
+        'units_sold' => (int) $row['units_sold'],
+        'revenue' => round($revenue, 2),
+        'profit' => round($revenue - $cogs, 2),
+    ];
+}
 
 $totalSales = (float) ($salesRow['total_sales'] ?? 0);
 $totalCogs = (float) ($cogsRow['total_cogs'] ?? 0);
 $totalProfit = round($totalSales - $totalCogs, 2);
+$totalOrders = (int) ($salesRow['total_orders'] ?? 0);
 
 return [
     'stats' => [
         'total_sales' => $totalSales,
         'total_cogs' => $totalCogs,
         'total_profit' => $totalProfit,
-        'total_orders' => (int) ($salesRow['total_orders'] ?? 0),
+        'total_orders' => $totalOrders,
+        'average_order_value' => $totalOrders > 0 ? round($totalSales / $totalOrders, 2) : 0.0,
+        'profit_margin' => $totalSales > 0 ? round(($totalProfit / $totalSales) * 100, 1) : 0.0,
         'orders_by_status' => $statusBreakdown,
         'low_stock_count' => (int) ($lowStockRow['total'] ?? 0),
         'out_of_stock_count' => (int) ($outStockRow['total'] ?? 0),
@@ -116,5 +200,7 @@ return [
     'recent_orders' => $recentOrders,
     'low_stock_products' => $lowStockProducts,
     'daily_sales' => $dailySales,
+    'payment_methods' => $paymentMethods,
+    'top_products' => $topProducts,
     'flashes' => get_flashes(),
 ];
