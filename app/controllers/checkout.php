@@ -95,6 +95,10 @@ while ($vRes && ($vRow = mysqli_fetch_assoc($vRes))) {
 }
 mysqli_stmt_close($vStmt);
 
+$checkoutErrors = is_array($_SESSION['checkout_errors'] ?? null) ? $_SESSION['checkout_errors'] : [];
+$checkoutOld = is_array($_SESSION['checkout_old'] ?? null) ? $_SESSION['checkout_old'] : [];
+unset($_SESSION['checkout_errors'], $_SESSION['checkout_old']);
+
 return [
     'items' => $items,
     'selected_ids' => $selectedCartIds,
@@ -102,5 +106,8 @@ return [
     'cart_count' => get_cart_count($conn, $userId),
     'payment_methods' => ['COD', 'Bank Transfer', 'E-Wallet'],
     'active_vouchers' => $activeVouchers,
+    'shipping_options' => shipping_options(),
+    'checkout_errors' => $checkoutErrors,
+    'checkout_old' => $checkoutOld,
     'flashes' => get_flashes(),
 ];

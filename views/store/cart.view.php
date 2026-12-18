@@ -67,7 +67,11 @@ $items = $data['items'] ?? [];
                 <form action="update_cart.php" method="POST" style="display:flex;gap:6px;align-items:center;">
                   <?= csrf_field() ?>
                   <input type="hidden" name="cart_item_id" value="<?= (int) $item['cart_item_id'] ?>">
-                  <input type="number" name="quantity" value="<?= (int) $item['quantity'] ?>" min="1" max="<?= (int) $item['stock'] ?>" style="width:72px;padding:6px;">
+                  <span class="qty-stepper">
+                    <button type="button" class="qty-step" data-qty-step="-1" aria-label="<?= e(t('cart.decrease')) ?>">−</button>
+                    <input type="number" name="quantity" value="<?= (int) $item['quantity'] ?>" min="1" max="<?= (int) $item['stock'] ?>" data-qty-input>
+                    <button type="button" class="qty-step" data-qty-step="1" aria-label="<?= e(t('cart.increase')) ?>">+</button>
+                  </span>
                   <button type="submit" class="btn btn-secondary"><?= e(t('cart.update')) ?></button>
                 </form>
               </td>

@@ -24,3 +24,4 @@ require_once __DIR__ . '/cart_helper.php';
 require_once __DIR__ . '/voucher.php';
 require_once __DIR__ . '/pricing.php';
 require_once __DIR__ . '/payment_helper.php';
+require_once __DIR__ . '/order_helper.php';

@@ -9,16 +9,16 @@ $orderNumber = trim((string) ($_GET['order'] ?? ''));
 $order = null;
 if ($orderNumber !== '') {
     if ($role === 'admin') {
-        $sql = 'SELECT o.order_id, o.order_number, o.voucher_code, o.discount_amount, o.total_amount, o.order_status, o.created_at,
-                       p.payment_method, p.payment_status
+        $sql = 'SELECT o.order_id, o.order_number, o.voucher_code, o.discount_amount, o.shipping_method, o.shipping_cost, o.total_amount, o.order_status, o.created_at,
+                       p.payment_method, p.payment_status, p.proof_image
                 FROM orders o
                 LEFT JOIN payments p ON o.order_id = p.order_id
                 WHERE o.order_number = ?';
         $stmt = mysqli_prepare($conn, $sql);
         mysqli_stmt_bind_param($stmt, 's', $orderNumber);
     } else {
-        $sql = 'SELECT o.order_id, o.order_number, o.voucher_code, o.discount_amount, o.total_amount, o.order_status, o.created_at,
-                       p.payment_method, p.payment_status
+        $sql = 'SELECT o.order_id, o.order_number, o.voucher_code, o.discount_amount, o.shipping_method, o.shipping_cost, o.total_amount, o.order_status, o.created_at,
+                       p.payment_method, p.payment_status, p.proof_image
                 FROM orders o
                 LEFT JOIN payments p ON o.order_id = p.order_id
                 WHERE o.order_number = ? AND o.user_id = ?';
@@ -34,7 +34,7 @@ if ($orderNumber !== '') {
 
     if ($order) {
         $order['items'] = [];
-        $iStmt = mysqli_prepare($conn, 'SELECT product_name, quantity, price FROM order_items WHERE order_id = ?');
+        $iStmt = mysqli_prepare($conn, 'SELECT product_name, quantity, price, selected_size, selected_color FROM order_items WHERE order_id = ?');
         $oid = (int) $order['order_id'];
         mysqli_stmt_bind_param($iStmt, 'i', $oid);
         mysqli_stmt_execute($iStmt);

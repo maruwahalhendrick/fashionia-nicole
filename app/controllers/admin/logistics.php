@@ -36,6 +36,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             mysqli_stmt_execute($stmt);
             mysqli_stmt_close($stmt);
 
+            if ((string) ($cur['order_status'] ?? '') !== $newStatus) {
+                log_order_status($conn, $orderId, $newStatus, t('order.log.delivery_update'));
+            }
+
             if ($newStatus === 'Delivered' && ($cur['payment_method'] ?? '') === 'COD' && ($cur['payment_status'] ?? '') === 'Pending') {
                 $now = date('Y-m-d H:i:s');
                 $pStmt = mysqli_prepare($conn, "UPDATE payments SET payment_status = 'Paid', payment_date = ? WHERE order_id = ?");

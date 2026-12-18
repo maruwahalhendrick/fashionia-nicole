@@ -31,16 +31,46 @@ $phone = trim((string) ($_POST['phone'] ?? ''));
 $fullAddress = trim((string) ($_POST['full_address'] ?? ''));
 $city = trim((string) ($_POST['city'] ?? ''));
 $paymentMethod = trim((string) ($_POST['payment_method'] ?? ''));
+$shippingMethod = trim((string) ($_POST['shipping_method'] ?? 'pickup'));
 $voucherInput = trim((string) ($_POST['voucher_code'] ?? ''));
 
 $allowedPaymentMethods = ['COD', 'Bank Transfer', 'E-Wallet'];
-if (
-    $recipientName === '' ||
-    $phone === '' ||
-    $fullAddress === '' ||
-    $city === '' ||
-    !in_array($paymentMethod, $allowedPaymentMethods, true)
-) {
+$checkoutErrors = [];
+if ($recipientName === '') {
+    $checkoutErrors['recipient_name'] = t('checkout.error_required');
+}
+$phoneNormalized = preg_replace('/[\s\-\.]/', '', $phone) ?? '';
+if ($phone === '') {
+    $checkoutErrors['phone'] = t('checkout.error_required');
+} elseif (!preg_match('/^(\+62|62|0)8[0-9]{7,12}$/', $phoneNormalized)) {
+    $checkoutErrors['phone'] = t('checkout.error_phone');
+}
+if ($fullAddress === '') {
+    $checkoutErrors['full_address'] = t('checkout.error_required');
+}
+if ($city === '') {
+    $checkoutErrors['city'] = t('checkout.error_required');
+}
+if (!in_array($paymentMethod, $allowedPaymentMethods, true)) {
+    $checkoutErrors['payment_method'] = t('flash.checkout.incomplete');
+}
+$shippingOption = get_shipping_option($shippingMethod);
+if ($shippingOption === null) {
+    $checkoutErrors['shipping_method'] = t('checkout.error_shipping');
+    $shippingOption = get_shipping_option('pickup');
+    $shippingMethod = 'pickup';
+}
+if ($checkoutErrors !== []) {
+    $_SESSION['checkout_errors'] = $checkoutErrors;
+    $_SESSION['checkout_old'] = [
+        'recipient_name' => $recipientName,
+        'phone' => $phone,
+        'full_address' => $fullAddress,
+        'city' => $city,
+        'payment_method' => $paymentMethod,
+        'shipping_method' => $shippingMethod,
+        'voucher_code' => $voucherInput,
+    ];
     set_flash('error', t('flash.checkout.incomplete'));
     header('Location: checkout.php');
     exit();
@@ -111,17 +141,20 @@ if (empty($items)) {
 }
 
 mysqli_begin_transaction($conn);
+$voucherErrorMessage = null;
 
 try {
     // Validate optional voucher inside the transaction to avoid quota race conditions
     $voucherCheck = validate_voucher($conn, $voucherInput, $subtotal);
     if (!$voucherCheck['valid']) {
-        throw new RuntimeException((string) ($voucherCheck['error'] ?? t('voucher.not_found')));
+        $voucherErrorMessage = (string) ($voucherCheck['error'] ?? t('voucher.not_found'));
+        throw new RuntimeException($voucherErrorMessage);
     }
 
     $appliedVoucherCode = $voucherCheck['voucher'] ? (string) $voucherCheck['voucher']['voucher_code'] : null;
     $discountAmount = (float) $voucherCheck['discount'];
-    $totalAmount = max(0.0, round($subtotal - $discountAmount, 2));
+    $shippingCost = round((float) $shippingOption['cost'], 2);
+    $totalAmount = max(0.0, round($subtotal - $discountAmount + $shippingCost, 2));
 
     // 1. Save delivery address
     $addrStmt = mysqli_prepare(
@@ -141,10 +174,10 @@ try {
     // 3. Save order header
     $ordStmt = mysqli_prepare(
         $conn,
-        "INSERT INTO orders (user_id, address_id, order_number, voucher_code, discount_amount, total_amount, order_status)
-         VALUES (?, ?, ?, ?, ?, ?, 'Pending')"
+        "INSERT INTO orders (user_id, address_id, order_number, voucher_code, discount_amount, shipping_method, shipping_cost, total_amount, order_status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Pending')"
     );
-    mysqli_stmt_bind_param($ordStmt, 'iissdd', $userId, $addressId, $orderNumber, $appliedVoucherCode, $discountAmount, $totalAmount);
+    mysqli_stmt_bind_param($ordStmt, 'iissdsdd', $userId, $addressId, $orderNumber, $appliedVoucherCode, $discountAmount, $shippingMethod, $shippingCost, $totalAmount);
     if (!mysqli_stmt_execute($ordStmt)) {
         throw new RuntimeException(t('error.order_save'));
     }
@@ -200,6 +233,9 @@ try {
     }
     mysqli_stmt_close($payStmt);
 
+    // 5b. Log the initial order status for the tracking timeline.
+    log_order_status($conn, $orderId, 'Pending', t('order.log.created'));
+
     // 6. Remove only the ordered items from the cart
     $orderedIds = array_values(array_unique($orderedCartIds));
     $clrPlaceholders = implode(',', array_fill(0, count($orderedIds), '?'));
@@ -218,7 +254,19 @@ try {
     exit();
 } catch (Throwable $e) {
     mysqli_rollback($conn);
-    set_flash('error', t('flash.checkout.failed', [':error' => $e->getMessage()]));
+    if ($voucherErrorMessage !== null) {
+        $_SESSION['checkout_errors'] = ['voucher' => $voucherErrorMessage];
+        $_SESSION['checkout_old'] = [
+            'recipient_name' => $recipientName,
+            'phone' => $phone,
+            'full_address' => $fullAddress,
+            'city' => $city,
+            'payment_method' => $paymentMethod,
+            'shipping_method' => $shippingMethod,
+            'voucher_code' => $voucherInput,
+        ];
+    }
+    set_flash('error', t('flash.checkout.failed_generic'));
     header('Location: checkout.php');
     exit();
 }

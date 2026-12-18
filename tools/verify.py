@@ -1,4 +1,4 @@
-import http.cookiejar, os, re, shutil, sqlite3, subprocess, sys, tempfile, time, urllib.parse, urllib.request
+import base64, http.cookiejar, os, re, shutil, sqlite3, subprocess, sys, tempfile, time, urllib.parse, urllib.request
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -12,9 +12,10 @@ CREATE TABLE banners (banner_id INTEGER PRIMARY KEY AUTOINCREMENT, banner_title 
 CREATE TABLE carts (cart_id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INT, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE cart_items (cart_item_id INTEGER PRIMARY KEY AUTOINCREMENT, cart_id INT, product_id INT, quantity INT DEFAULT 1, selected_size TEXT, selected_color TEXT);
 CREATE TABLE categories (category_id INTEGER PRIMARY KEY AUTOINCREMENT, category_name TEXT);
-CREATE TABLE orders (order_id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INT, address_id INT, order_number TEXT UNIQUE, voucher_code TEXT, discount_amount REAL DEFAULT 0, total_amount REAL, order_status TEXT DEFAULT 'Pending', created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE orders (order_id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INT, address_id INT, order_number TEXT UNIQUE, voucher_code TEXT, discount_amount REAL DEFAULT 0, shipping_method TEXT NOT NULL DEFAULT 'pickup', shipping_cost REAL DEFAULT 0, total_amount REAL, order_status TEXT DEFAULT 'Pending', tracking_number TEXT, courier TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE order_status_logs (log_id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INT, status TEXT, note TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE order_items (order_item_id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INT, product_id INT, product_name TEXT, quantity INT, price REAL, cost_price REAL DEFAULT 0, selected_size TEXT, selected_color TEXT);
-CREATE TABLE payments (payment_id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INT, payment_method TEXT, payment_status TEXT DEFAULT 'Pending', payment_date TEXT);
+CREATE TABLE payments (payment_id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INT, payment_method TEXT, payment_status TEXT DEFAULT 'Pending', payment_date TEXT, proof_image TEXT);
 CREATE TABLE products (product_id INTEGER PRIMARY KEY AUTOINCREMENT, category_id INT, product_name TEXT, description TEXT, price REAL, cost_price REAL DEFAULT 0, stock INT DEFAULT 0, image TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE product_images (image_id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INT, image_name TEXT);
 CREATE TABLE promotions (promotion_id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INT, promotion_name TEXT, description TEXT, discount_type TEXT, discount_value REAL, start_date TEXT, end_date TEXT, status TEXT DEFAULT 'active', created_at TEXT DEFAULT CURRENT_TIMESTAMP);
@@ -48,6 +49,20 @@ def req(o, p, d=None):
     b = urllib.parse.urlencode(d).encode() if d else None
     try:
         r = o.open(urllib.request.Request(B + p, data=b), timeout=8); return r.status, dict(r.headers), r.read().decode()
+    except urllib.error.HTTPError as e:
+        return e.code, dict(e.headers), e.read().decode()
+def post_file(o, p, fields, file_tuple):
+    boundary = "----fzqa" + str(time.time_ns())
+    parts = []
+    for k, v in fields:
+        parts.append((f"--{boundary}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n").encode())
+    name, filename, content, mime = file_tuple
+    parts.append((f"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"; filename=\"{filename}\"\r\nContent-Type: {mime}\r\n\r\n").encode() + content + b"\r\n")
+    parts.append(f"--{boundary}--\r\n".encode())
+    body = b"".join(parts)
+    try:
+        r = o.open(urllib.request.Request(B + p, data=body, headers={"Content-Type": f"multipart/form-data; boundary={boundary}"}), timeout=8)
+        return r.status, dict(r.headers), r.read().decode()
     except urllib.error.HTTPError as e:
         return e.code, dict(e.headers), e.read().decode()
 def tok(h): return re.search(r'name="csrf_token"\s+value="([^"]+)"', h).group(1)
@@ -91,7 +106,7 @@ try:
 
     cu = client()
     _, _, h = req(cu, "/register.php"); t = tok(h)
-    s, hd, _ = req(cu, "/register.php", {"csrf_token": t, "full_name": "QA Cust", "email": "qa.cust@t.test", "phone": "0812", "password": "secret123"})
+    s, hd, _ = req(cu, "/register.php", {"csrf_token": t, "full_name": "QA Cust", "email": "qa.cust@t.test", "phone": "081234567890", "password": "secret123"})
     check("register customer redirects to login", s == 302 and hd.get("Location") == "login.php")
     s, _, h = req(cu, "/login.php")
     check("register success flash + email prefill on login", s == 200 and "Registrasi berhasil" in h and "qa.cust@t.test" in h)
@@ -105,6 +120,22 @@ try:
     s, _, h = req(cu, "/index.php?search=Sneakers")
     check("search Sneakers", s == 200 and "Black High-Top Sneakers" in h and "Black Luxury Handbag" not in h)
     check("frontend logo svg served", req(cu, "/img/logo-fashionia.svg")[0] == 200)
+    _, _, hh = req(cu, "/")
+    check("catalog has filter drawer + size/color filter fields", 'data-filter-drawer' in hh and 'name="size"' in hh and 'name="color"' in hh and 'data-filter-open' in hh)
+    check("catalog cards have swatches + wishlist toggle + single badge", 'class="product-swatch"' in hh and 'data-wishlist-toggle' in hh and 'product-flag' in hh and 'badge-low' not in hh)
+    _, _, hg1 = req(cu, "/?gender=men")
+    men_name = q("select p.product_name from products p join categories c on p.category_id=c.category_id where c.category_name='Men' limit 1")[0]["product_name"]
+    check("gender nav filters Men category", men_name in hg1 and "Elegant Women Outfit" not in hg1)
+    _, _, hsize = req(cu, "/?size=One%20Size")
+    acc_name = q("select product_name from products where product_id=34")[0]["product_name"]
+    check("catalog size filter keeps matching products only", acc_name in hsize and "Elegant Women Outfit" not in hsize)
+    _, _, hcolor = req(cu, "/?color=Black")
+    other_name = q("select p.product_name from products p where not exists (select 1 from product_colors pc where pc.product_id=p.product_id and pc.color_name='Black') limit 1")[0]["product_name"]
+    check("catalog color filter keeps matching products only", "Elegant Women Outfit" in hcolor and other_name not in hcolor)
+    _, _, hpd = req(cu, "/product_details.php?id=1")
+    women_names = [r["product_name"] for r in q("select product_name from products where category_id=1 and product_id<>1")]
+    check("product detail has size guide, wishlist, WA share, copy link", 'data-size-guide-dialog' in hpd and 'data-wishlist-toggle' in hpd and 'data-wa-link' in hpd and 'data-copy-link' in hpd)
+    check("product detail shows similar products", "Produk Serupa" in hpd and any(n in hpd for n in women_names))
     _, _, h = req(cu, "/product_details.php?id=1"); t = tok(h)
     s, hd, _ = req(cu, "/add_to_cart.php", {"csrf_token": t, "product_id": "1", "quantity": "1"})
     _, _, h = req(cu, "/cart.php")
@@ -124,7 +155,7 @@ try:
           'type="radio"' in h and 'name="payment_method"' in h and 'name="voucher_code"' in h and 'name="csrf_token"' in h)
     check("checkout shows product thumbnail", 'class="cart-thumb"' in h and "img/women1.jpeg" in h)
     order_ids = re.findall(r'name="cart_item_ids\[\]" value="(\d+)"', h)
-    s, hd, _ = req(cu, "/place_order.php", [("csrf_token", t), ("recipient_name", "QA"), ("phone", "0812"),
+    s, hd, _ = req(cu, "/place_order.php", [("csrf_token", t), ("recipient_name", "QA"), ("phone", "081234567890"),
                                             ("full_address", "Jl Uji"), ("city", "Sukabumi"),
                                             ("payment_method", "E-Wallet"), ("voucher_code", "welcome10")]
                    + [("cart_item_ids[]", i) for i in order_ids])
@@ -155,14 +186,14 @@ try:
     p4 = q("select product_name from products where product_id=4")[0]["product_name"]
     check("checkout shows only selected item", p3 in h and p4 not in h)
     orders_before = len(q("select * from orders"))
-    s_bad, hd_bad, _ = req(cu, "/place_order.php", [("csrf_token", t), ("recipient_name", "QA"), ("phone", "0812"),
+    s_bad, hd_bad, _ = req(cu, "/place_order.php", [("csrf_token", t), ("recipient_name", "QA"), ("phone", "081234567890"),
                                                    ("full_address", "Jl Uji"), ("city", "Sukabumi"),
                                                    ("payment_method", "COD"), ("voucher_code", "INVALIDVOUCHER"),
                                                    ("cart_item_ids[]", str(pick))])
     check("invalid voucher rejected inside transaction without creating order",
           s_bad == 302 and hd_bad.get("Location") == "checkout.php" and len(q("select * from orders")) == orders_before)
     _, _, h = req(cu, "/checkout.php"); t = tok(h)
-    s, hd, _ = req(cu, "/place_order.php", [("csrf_token", t), ("recipient_name", "QA"), ("phone", "0812"),
+    s, hd, _ = req(cu, "/place_order.php", [("csrf_token", t), ("recipient_name", "QA"), ("phone", "081234567890"),
                                             ("full_address", "Jl Uji"), ("city", "Sukabumi"),
                                             ("payment_method", "COD"), ("voucher_code", "")]
                    + [("cart_item_ids[]", str(pick))])
@@ -173,6 +204,35 @@ try:
           s == 302 and partial_num != "" and [r["product_id"] for r in left] == [4])
     ordered = q("select oi.product_id from order_items oi join orders o on oi.order_id=o.order_id where o.order_number=?", (partial_num,))
     check("partial order items match selection", [r["product_id"] for r in ordered] == [3])
+
+    # Second order with static shipping (COD, stays Pending) for tracking/admin tests
+    pick4 = q("select cart_item_id from cart_items ci join products p on ci.product_id=p.product_id where p.product_id=4")[0]["cart_item_id"]
+    _, _, h = req(cu, "/cart.php"); t = tok(h)
+    req(cu, "/checkout.php", {"csrf_token": t, "cart_item_ids[]": str(pick4)})
+    _, _, h = req(cu, "/checkout.php"); t = tok(h)
+    check("checkout shows static shipping options", 'name="shipping_method"' in h and 'value="jne_reg"' in h)
+    s_ship, hd_ship, _ = req(cu, "/place_order.php", [("csrf_token", t), ("recipient_name", "QA"), ("phone", "081234567890"),
+                                                       ("full_address", "Jl Uji"), ("city", "Sukabumi"), ("payment_method", "COD"),
+                                                       ("shipping_method", "jne_reg"), ("voucher_code", ""), ("cart_item_ids[]", str(pick4))])
+    ship_num = hd_ship.get("Location", "").split("order=")[1] if "order=" in hd_ship.get("Location", "") else ""
+    ship_row = q("select o.order_id, o.shipping_method, o.shipping_cost, o.total_amount, o.discount_amount, (select coalesce(sum(quantity*price),0) from order_items where order_id=o.order_id) as items_sum from orders o where o.order_number=?", (ship_num,))
+    check("place_order applies static shipping cost to total", s_ship == 302 and ship_num != "" and ship_row and ship_row[0]["shipping_method"] == "jne_reg" and abs(ship_row[0]["shipping_cost"] - 15000) < .01 and abs(ship_row[0]["total_amount"] - (ship_row[0]["items_sum"] - ship_row[0]["discount_amount"] + 15000)) < .01)
+    ship_oid = ship_row[0]["order_id"] if ship_row else 0
+    check("order creation logs initial Pending status", len(q("select * from order_status_logs where order_id=? and status='Pending'", (ship_oid,))) == 1)
+    _, _, hg_guest = req(guest, f"/track_order.php?order={ship_num}&phone=081234567890")
+    check("guest tracking works with order number + phone", ship_num in hg_guest and "Riwayat Status" in hg_guest)
+    _, _, hg_bad = req(guest, f"/track_order.php?order={ship_num}&phone=089999999999")
+    check("guest tracking rejects wrong phone", "tidak ditemukan" in hg_bad and "Riwayat Status" not in hg_bad)
+    _, _, hproof = req(cu, f"/order_success.php?order={num}")
+    check("order success shows optional payment proof upload", "upload_payment_proof.php" in hproof and 'enctype="multipart/form-data"' in hproof)
+    tproof = tok(hproof)
+    png_1x1 = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Z1X0AAAAASUVORK5CYII=")
+    s_up, hd_up, _ = post_file(cu, "/upload_payment_proof.php", [("csrf_token", tproof), ("order_number", num)], ("proof", "proof.png", png_1x1, "image/png"))
+    proof_row = q("select proof_image from payments where order_id=?", (o["order_id"],))
+    check("payment proof upload stores file", s_up == 302 and proof_row and proof_row[0]["proof_image"] and (REPO / "uploads/proofs" / proof_row[0]["proof_image"]).is_file())
+    if proof_row and proof_row[0]["proof_image"]:
+        proof_path = REPO / "uploads/proofs" / proof_row[0]["proof_image"]
+        if proof_path.is_file(): proof_path.unlink()
 
     _, _, h = req(cu, "/product_details.php?id=34"); t = tok(h)
     s, hd, _ = req(cu, "/add_to_cart.php", {"csrf_token": t, "product_id": "34", "quantity": "1", "selected_size": "One Size", "selected_color": "Silver"})
@@ -217,6 +277,12 @@ try:
     check("sales/profit exact figures (paid orders only: omzet+HPP+laba)", "3.747.500" in h)
     _, _, h = req(ad, "/admin/orders.php"); t = tok(h)
     check("orders view has details + csrf + order_status/payment_status fields", "order-details" in h and 'name="order_status"' in h and 'name="payment_status"' in h)
+    req(ad, "/admin/orders.php", {"csrf_token": t, "order_id": str(ship_oid), "order_status": "Processing", "payment_status": "Pending", "courier": "JNE", "tracking_number": "JNEQA123"})
+    ship_upd = q("select order_status, courier, tracking_number from orders where order_id=?", (ship_oid,))
+    check("admin saves courier + tracking number", ship_upd and ship_upd[0]["tracking_number"] == "JNEQA123" and ship_upd[0]["courier"] == "JNE")
+    check("admin order status change adds log", len(q("select * from order_status_logs where order_id=? and status='Processing'", (ship_oid,))) == 1)
+    _, _, hg_trk = req(guest, f"/track_order.php?order={ship_num}&phone=081234567890")
+    check("tracking page shows resi + status timeline", "JNEQA123" in hg_trk and "Diproses" in hg_trk and "Riwayat Status" in hg_trk)
     req(ad, "/admin/orders.php", {"csrf_token": t, "order_id": str(o["order_id"]), "order_status": "Cancelled", "payment_status": "Failed"})
     check("cancel restores stock p1=15", q("select stock from products where product_id=1")[0]["stock"] == 15)
     check("cancel restores stock p2=15", q("select stock from products where product_id=2")[0]["stock"] == 15)

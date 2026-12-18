@@ -6,9 +6,22 @@ $user = current_user();
 $sizeDeals = $data['size_deals'] ?? [];
 $colorOptions = $data['color_options'] ?? [];
 $sizePrices = $data['size_prices'] ?? [];
+$similarProducts = $data['similar_products'] ?? [];
 $firstSize = $sizePrices !== [] ? (string) array_key_first($sizePrices) : '';
 $initialDeal = $sizeDeals[$firstSize] ?? ($sizeDeals[''] ?? ['original' => 0, 'final' => 0, 'promotion_name' => '']);
 $hasDiscount = $initialDeal['final'] < $initialDeal['original'];
+$firstColor = $colorOptions !== [] ? (string) $colorOptions[0] : '';
+$stock = $product ? (int) $product['stock'] : 0;
+$categoryKey = strtolower(trim((string) ($product['category_name'] ?? '')));
+$sizeChartType = in_array($categoryKey, ['bags', 'accessories'], true)
+    ? 'onesize'
+    : ($categoryKey === 'shoes' ? 'shoes' : 'apparel');
+$shareMessage = $product ? t('catalog.share_query', [
+    ':name' => (string) $product['product_name'],
+    ':url' => 'product_details.php?id=' . (int) $product['product_id'],
+    ':size' => $firstSize !== '' ? $firstSize : '-',
+    ':color' => $firstColor !== '' ? $firstColor : '-',
+]) : '';
 ?>
 
 <?php if (!$product): ?>
@@ -17,7 +30,7 @@ $hasDiscount = $initialDeal['final'] < $initialDeal['original'];
     <p style="margin:12px 0;"><a class="btn" href="index.php"><?= e(t('catalog.back_catalog')) ?></a></p>
   </div>
 <?php else: ?>
-  <div class="card" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px;">
+  <div class="card product-layout">
     <div class="product-gallery">
       <?php $galleryImages = $data['gallery_images'] ?? (!empty($product['image']) ? [$product['image']] : []); ?>
       <?php if ($galleryImages !== []): ?>
@@ -39,9 +52,10 @@ $hasDiscount = $initialDeal['final'] < $initialDeal['original'];
         <?php endif; ?>
       <?php endif; ?>
     </div>
-    <div>
-      <p style="color:var(--text-muted);font-size:13px;"><?= e($product['category_name'] ? category_label((string) $product['category_name']) : '') ?></p>
-      <h1 style="margin:6px 0;"><?= e($product['product_name']) ?></h1>
+
+    <div class="product-info">
+      <p class="product-category"><?= e($product['category_name'] ? category_label((string) $product['category_name']) : '') ?></p>
+      <h1 class="product-title"><?= e($product['product_name']) ?></h1>
 
       <div class="product-price-box">
         <p class="price price-line" style="font-size:22px;margin:10px 0;" data-price-box>
@@ -51,17 +65,31 @@ $hasDiscount = $initialDeal['final'] < $initialDeal['original'];
         <span class="badge badge-promo" data-promo-badge <?= $initialDeal['promotion_name'] !== '' ? '' : 'hidden' ?>><?= e($initialDeal['promotion_name']) ?></span>
       </div>
 
-      <p style="margin-bottom:14px;"><?= e($product['description'] ?? '') ?></p>
-      <p style="margin-bottom:16px;"><?= e(t('catalog.stock_available')) ?> <strong><?= (int) $product['stock'] ?></strong></p>
+      <p class="product-description"><?= e($product['description'] ?? '') ?></p>
+      <p class="product-stock">
+        <?php if ($stock <= 0): ?>
+          <span class="badge badge-out"><?= e(t('catalog.out_of_stock')) ?></span>
+        <?php elseif ($stock <= 5): ?>
+          <strong class="low-stock-label"><?= e(t('catalog.low_stock_left', [':count' => $stock])) ?></strong>
+        <?php else: ?>
+          <?= e(t('catalog.stock_available')) ?> <strong><?= $stock ?></strong>
+        <?php endif; ?>
+      </p>
 
-      <?php if ((int) $product['stock'] > 0): ?>
-        <form action="add_to_cart.php" method="POST">
+      <?php if ($stock > 0): ?>
+        <form id="add_to_cart_form" action="add_to_cart.php" method="POST"
+              data-wa-number="<?= e(preg_replace('/\D+/', '', whatsapp_number()) ?? '') ?>"
+              data-wa-name="<?= e((string) $product['product_name']) ?>"
+              data-wa-url="product_details.php?id=<?= (int) $product['product_id'] ?>">
           <?= csrf_field() ?>
           <input type="hidden" name="product_id" value="<?= (int) $product['product_id'] ?>">
 
           <?php if ($sizePrices !== []): ?>
             <fieldset class="variant-group">
-              <legend><?= e(t('catalog.choose_size')) ?></legend>
+              <div class="variant-legend-row">
+                <legend><?= e(t('catalog.choose_size')) ?></legend>
+                <button type="button" class="link-btn" data-size-guide-open><?= e(t('catalog.size_guide')) ?></button>
+              </div>
               <div class="variant-options">
                 <?php foreach ($sizeDeals as $size => $deal): ?>
                   <label class="variant-pill">
@@ -84,6 +112,7 @@ $hasDiscount = $initialDeal['final'] < $initialDeal['original'];
                 <?php foreach ($colorOptions as $index => $color): ?>
                   <label class="variant-pill">
                     <input type="radio" name="selected_color" value="<?= e($color) ?>" <?= $index === 0 ? 'checked' : '' ?> required>
+                    <span class="swatch-dot" style="background:<?= e(color_swatch_hex((string) $color)) ?>"></span>
                     <span><?= e($color) ?></span>
                   </label>
                 <?php endforeach; ?>
@@ -91,21 +120,89 @@ $hasDiscount = $initialDeal['final'] < $initialDeal['original'];
             </fieldset>
           <?php endif; ?>
 
-          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px;">
-            <input type="number" name="quantity" value="1" min="1" max="<?= (int) $product['stock'] ?>" required style="width:90px;padding:10px;border:1px solid var(--border);border-radius:6px;" aria-label="<?= e(t('cart.quantity')) ?>">
-            <button type="submit" class="btn"><?= e(t('catalog.add_to_cart')) ?></button>
+          <div class="product-buy-row">
+            <input type="number" name="quantity" value="1" min="1" max="<?= (int) $product['stock'] ?>" required
+                   class="qty-input" aria-label="<?= e(t('cart.quantity')) ?>">
+            <button type="submit" class="btn add-to-cart-btn"><?= e(t('catalog.add_to_cart')) ?></button>
           </div>
         </form>
         <?php if (!$user): ?>
           <p class="field-note" style="margin-top:10px;"><?= e(t('catalog.guest_cart_note')) ?></p>
         <?php endif; ?>
+        <div class="pdp-actions">
+          <button type="button" class="btn btn-secondary" data-wishlist-toggle="<?= (int) $product['product_id'] ?>"
+                  data-label-add="<?= e(t('catalog.wishlist_add')) ?>" data-label-remove="<?= e(t('catalog.wishlist_remove')) ?>"
+                  aria-pressed="false">
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 20.5s-7.2-4.4-9.3-8.5C.8 8.6 2.7 5 6.2 5c2.1 0 3.7 1.1 4.6 2.6h2.4C14.1 6.1 15.7 5 17.8 5c3.5 0 5.4 3.6 3.5 7-2.1 4.1-9.3 8.5-9.3 8.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+            <span data-wishlist-label><?= e(t('catalog.wishlist_add')) ?></span>
+          </button>
+          <a class="btn btn-secondary btn-wa" data-wa-link href="<?= e(whatsapp_url($shareMessage)) ?>" target="_blank" rel="noopener"><?= e(t('catalog.share_whatsapp')) ?></a>
+          <button type="button" class="btn btn-secondary" data-copy-link data-copied-label="<?= e(t('catalog.link_copied')) ?>"><?= e(t('catalog.copy_link')) ?></button>
+        </div>
       <?php else: ?>
         <button type="button" class="btn btn-secondary" disabled><?= e(t('catalog.out_of_stock')) ?></button>
       <?php endif; ?>
 
-      <p style="margin-top:20px;"><a href="index.php">&larr; <?= e(t('catalog.back_shopping')) ?></a></p>
+      <p class="product-back"><a href="index.php">&larr; <?= e(t('catalog.back_shopping')) ?></a></p>
     </div>
   </div>
+
+  <?php if ($sizePrices !== []): ?>
+    <dialog class="size-guide-dialog" data-size-guide-dialog aria-labelledby="size-guide-title">
+      <div class="size-guide-head">
+        <h2 id="size-guide-title"><?= e(t('catalog.size_guide_title')) ?></h2>
+        <button type="button" class="icon-btn" data-size-guide-close aria-label="<?= e(t('catalog.size_guide_close')) ?>">×</button>
+      </div>
+      <?php if ($sizeChartType === 'shoes'): ?>
+        <table class="size-guide-table">
+          <thead><tr><th><?= e(t('catalog.size_guide_size')) ?></th><th><?= e(t('catalog.size_guide_foot')) ?></th></tr></thead>
+          <tbody>
+            <tr><td>38</td><td>24</td></tr>
+            <tr><td>39</td><td>24,5</td></tr>
+            <tr><td>40</td><td>25</td></tr>
+            <tr><td>41</td><td>25,5</td></tr>
+            <tr><td>42</td><td>26</td></tr>
+          </tbody>
+        </table>
+        <p class="field-note"><?= e(t('catalog.size_guide_shoes_note')) ?></p>
+      <?php elseif ($sizeChartType === 'onesize'): ?>
+        <p><?= e(t('catalog.size_guide_onesize_note')) ?></p>
+      <?php else: ?>
+        <table class="size-guide-table">
+          <thead><tr><th><?= e(t('catalog.size_guide_size')) ?></th><th><?= e(t('catalog.size_guide_chest')) ?></th><th><?= e(t('catalog.size_guide_length')) ?></th></tr></thead>
+          <tbody>
+            <tr><td>S</td><td>84–88</td><td>64</td></tr>
+            <tr><td>M</td><td>88–92</td><td>66</td></tr>
+            <tr><td>L</td><td>92–96</td><td>68</td></tr>
+            <tr><td>XL</td><td>96–100</td><td>70</td></tr>
+          </tbody>
+        </table>
+        <p class="field-note"><?= e(t('catalog.size_guide_apparel_note')) ?></p>
+      <?php endif; ?>
+    </dialog>
+  <?php endif; ?>
+
+  <?php if ($similarProducts !== []): ?>
+    <section class="similar-section">
+      <div class="category-section-head">
+        <div>
+          <p class="eyebrow"><?= e(t('catalog.similar_eyebrow')) ?></p>
+          <h2><?= e(t('catalog.similar_title')) ?></h2>
+        </div>
+      </div>
+      <div class="product-grid">
+        <?php foreach ($similarProducts as $similar): ?>
+          <?php $product = $similar; require APP_ROOT . '/views/store/_product_card.view.php'; ?>
+        <?php endforeach; ?>
+      </div>
+    </section>
+  <?php endif; ?>
+
+  <?php if ($stock > 0): ?>
+    <div class="pdp-sticky-bar">
+      <button type="submit" form="add_to_cart_form" class="btn"><?= e(t('catalog.add_to_cart')) ?></button>
+    </div>
+  <?php endif; ?>
 <?php endif; ?>
 
 <?php require APP_ROOT . '/views/layouts/store_footer.php'; ?>

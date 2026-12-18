@@ -25,6 +25,7 @@ $sizePrices = [];
 $colorOptions = [];
 $sizeDeals = [];
 $galleryImages = [];
+$similarProducts = [];
 if ($product) {
     $galleryImages = get_product_gallery($conn, (int) $product['product_id'], (string) ($product['image'] ?? ''));
     $sizePrices = get_product_size_prices($conn, (int) $product['product_id']);
@@ -43,6 +44,59 @@ if ($product) {
             ],
         ];
     }
+
+    // Similar products from the same category.
+    $simStmt = mysqli_prepare(
+        $conn,
+        'SELECT p.*, c.category_name,
+                (SELECT COALESCE(SUM(oi.quantity), 0)
+                 FROM order_items oi
+                 JOIN orders o ON oi.order_id = o.order_id
+                 WHERE oi.product_id = p.product_id AND o.order_status <> \'Cancelled\') AS sold_count
+         FROM products p
+         LEFT JOIN categories c ON p.category_id = c.category_id
+         WHERE p.category_id = ? AND p.product_id <> ?
+         ORDER BY sold_count DESC, p.product_id DESC
+         LIMIT 8'
+    );
+    if ($simStmt) {
+        $prodId = (int) $product['product_id'];
+        $catId = (int) $product['category_id'];
+        mysqli_stmt_bind_param($simStmt, 'ii', $catId, $prodId);
+        mysqli_stmt_execute($simStmt);
+        $simRes = mysqli_stmt_get_result($simStmt);
+        $simRows = [];
+        while ($simRes && ($simRow = mysqli_fetch_assoc($simRes))) {
+            $simRow['sold_count'] = (int) ($simRow['sold_count'] ?? 0);
+            $simRow['colors'] = [];
+            $simRows[] = $simRow;
+        }
+        mysqli_stmt_close($simStmt);
+        $similarProducts = $simRows;
+    }
+}
+
+$promotions = $promotions ?? get_active_promotions($conn);
+if ($similarProducts !== []) {
+    $simIds = array_map(static fn (array $p): int => (int) $p['product_id'], $similarProducts);
+    $placeholders = implode(',', array_fill(0, count($simIds), '?'));
+    $typesC = str_repeat('i', count($simIds));
+    $cStmt = mysqli_prepare($conn, "SELECT product_id, color_name FROM product_colors WHERE product_id IN ($placeholders) ORDER BY color_id ASC");
+    if ($cStmt) {
+        mysqli_stmt_bind_param($cStmt, $typesC, ...$simIds);
+        mysqli_stmt_execute($cStmt);
+        $cRes = mysqli_stmt_get_result($cStmt);
+        $colorMap = [];
+        while ($cRes && ($cRow = mysqli_fetch_assoc($cRes))) {
+            $colorMap[(int) $cRow['product_id']][] = (string) $cRow['color_name'];
+        }
+        mysqli_stmt_close($cStmt);
+        foreach ($similarProducts as &$simRow) {
+            $simRow['colors'] = $colorMap[(int) $simRow['product_id']] ?? [];
+        }
+        unset($simRow);
+    }
+    $similarProducts = decorate_products_with_pricing($similarProducts, $promotions);
 }
 
 $user = current_user();
@@ -53,6 +107,7 @@ return [
     'size_deals' => $sizeDeals,
     'color_options' => $colorOptions,
     'gallery_images' => $galleryImages,
+    'similar_products' => array_slice($similarProducts, 0, 4),
     'cart_count' => get_cart_count($conn, $user ? $user['user_id'] : null),
     'flashes' => get_flashes(),
 ];

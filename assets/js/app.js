@@ -299,3 +299,173 @@ document.addEventListener('DOMContentLoaded', () => {
     if (event.key === 'ArrowRight') show(current + 1);
   });
 });
+
+/* Catalog filter drawer + auto-submit selects */
+document.addEventListener('DOMContentLoaded', () => {
+  const drawer = document.querySelector('[data-filter-drawer]');
+  if (drawer) {
+    const open = () => { drawer.hidden = false; document.body.classList.add('filter-open'); drawer.querySelector('select, input')?.focus(); };
+    const close = () => { drawer.hidden = true; document.body.classList.remove('filter-open'); };
+    document.querySelectorAll('[data-filter-open]').forEach((btn) => btn.addEventListener('click', open));
+    drawer.querySelectorAll('[data-filter-close]').forEach((btn) => btn.addEventListener('click', close));
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !drawer.hidden) close();
+    });
+  }
+  document.querySelectorAll('[data-auto-submit]').forEach((select) => {
+    select.addEventListener('change', () => select.form?.requestSubmit());
+  });
+});
+
+/* Wishlist (localStorage) */
+document.addEventListener('DOMContentLoaded', () => {
+  const KEY = 'fashionia_wishlist';
+  const buttons = [...document.querySelectorAll('[data-wishlist-toggle]')];
+  if (!buttons.length) return;
+  const read = () => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(KEY) || '[]');
+      return Array.isArray(parsed) ? parsed.map(String) : [];
+    } catch (error) { return []; }
+  };
+  const write = (ids) => { try { localStorage.setItem(KEY, JSON.stringify(ids)); } catch (error) {} };
+  let saved = read();
+  const sync = () => {
+    buttons.forEach((btn) => {
+      const active = saved.includes(String(btn.dataset.wishlistToggle));
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+      const label = btn.querySelector('[data-wishlist-label]');
+      if (label) {
+        label.textContent = active
+          ? (btn.dataset.labelRemove || btn.getAttribute('aria-label') || '')
+          : (btn.dataset.labelAdd || btn.getAttribute('aria-label') || '');
+      }
+      btn.setAttribute('aria-label', active
+        ? (btn.dataset.labelRemove || btn.getAttribute('aria-label') || 'Remove from wishlist')
+        : (btn.dataset.labelAdd || btn.getAttribute('aria-label') || 'Save to wishlist'));
+    });
+  };
+  buttons.forEach((btn) => btn.addEventListener('click', () => {
+    const id = String(btn.dataset.wishlistToggle);
+    saved = saved.includes(id) ? saved.filter((item) => item !== id) : [...saved, id];
+    write(saved);
+    sync();
+  }));
+  sync();
+});
+
+/* Product detail: size guide, copy link, WhatsApp share, variant preview */
+document.addEventListener('DOMContentLoaded', () => {
+  const dialog = document.querySelector('[data-size-guide-dialog]');
+  if (dialog) {
+    document.querySelectorAll('[data-size-guide-open]').forEach((btn) => btn.addEventListener('click', () => {
+      if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', '');
+    }));
+    dialog.querySelectorAll('[data-size-guide-close]').forEach((btn) => btn.addEventListener('click', () => dialog.close()));
+    dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
+  }
+
+  const copyBtn = document.querySelector('[data-copy-link]');
+  if (copyBtn) {
+    copyBtn.addEventListener('click', async () => {
+      const original = copyBtn.textContent;
+      try {
+        await navigator.clipboard.writeText(window.location.href);
+      } catch (error) {
+        const input = document.createElement('input');
+        input.value = window.location.href;
+        document.body.appendChild(input);
+        input.select();
+        document.execCommand('copy');
+        input.remove();
+      }
+      copyBtn.textContent = copyBtn.dataset.copiedLabel || 'Copied';
+      setTimeout(() => { copyBtn.textContent = original; }, 1800);
+    });
+  }
+
+  const form = document.getElementById('add_to_cart_form');
+  const waLink = document.querySelector('[data-wa-link]');
+  const refreshWa = () => {
+    if (!form || !waLink) return;
+    const number = form.dataset.waNumber || '';
+    const name = form.dataset.waName || '';
+    const url = new URL(form.dataset.waUrl || '', window.location.href).href;
+    const checked = (name) => form.querySelector(`input[name="${name}"]:checked`)?.value || '-';
+    const isEn = document.documentElement.lang === 'en';
+    const message = isEn
+      ? `Hello Fashionia, I would like to ask about ${name} (${url}). Size: ${checked('selected_size')}, Color: ${checked('selected_color')}`
+      : `Halo Fashionia, saya ingin bertanya tentang ${name} (${url}). Ukuran: ${checked('selected_size')}, Warna: ${checked('selected_color')}`;
+    waLink.href = `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
+  };
+  if (form) {
+    form.querySelectorAll('input[type="radio"]').forEach((input) => input.addEventListener('change', refreshWa));
+    refreshWa();
+  }
+});
+
+/* Cart quantity stepper */
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('[data-qty-step]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const input = button.closest('form')?.querySelector('[data-qty-input]');
+      if (!input) return;
+      const step = Number(button.dataset.qtyStep || 1);
+      const min = Number(input.min || 1);
+      const max = Number(input.max || 9999);
+      const next = Math.min(max, Math.max(min, Number(input.value || 1) + step));
+      input.value = String(next);
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  });
+});
+
+/* Checkout shipping estimate */
+document.addEventListener('DOMContentLoaded', () => {
+  const form = document.querySelector('[data-checkout-form]');
+  if (!form) return;
+  const subtotal = Number(form.dataset.subtotal || 0);
+  const shippingDisplay = document.querySelector('[data-shipping-display]');
+  const totalDisplay = document.querySelector('[data-total-display]');
+  const submit = form.querySelector('[data-checkout-submit]');
+  const formatRupiah = (value) => 'Rp ' + Math.round(value).toLocaleString('id-ID');
+  const refresh = () => {
+    const checked = form.querySelector('input[name="shipping_method"]:checked');
+    const cost = Number(checked?.dataset.shippingCost || 0);
+    if (shippingDisplay) shippingDisplay.textContent = formatRupiah(cost);
+    if (totalDisplay) totalDisplay.textContent = formatRupiah(subtotal + cost);
+    if (submit) submit.textContent = submit.textContent.replace(/Rp\s?[\d.]+/, formatRupiah(subtotal + cost));
+  };
+  form.querySelectorAll('input[name="shipping_method"]').forEach((input) => input.addEventListener('change', refresh));
+  refresh();
+});
+
+/* Admin gallery preview */
+document.addEventListener('DOMContentLoaded', () => {
+  const input = document.querySelector('[data-gallery-input]');
+  const preview = document.querySelector('[data-gallery-preview]');
+  if (!input || !preview) return;
+  let urls = [];
+  input.addEventListener('change', () => {
+    urls.forEach((url) => URL.revokeObjectURL(url));
+    urls = [];
+    preview.innerHTML = '';
+    [...(input.files || [])].forEach((file) => {
+      if (!file.type.startsWith('image/')) return;
+      const url = URL.createObjectURL(file);
+      urls.push(url);
+      const img = document.createElement('img');
+      img.src = url;
+      img.alt = file.name;
+      img.className = 'gallery-preview-img';
+      preview.appendChild(img);
+    });
+    if (!preview.children.length) {
+      const note = document.createElement('p');
+      note.className = 'field-note';
+      note.textContent = preview.dataset.emptyText || '';
+      preview.appendChild(note);
+    }
+  });
+});

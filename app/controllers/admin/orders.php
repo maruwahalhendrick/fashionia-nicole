@@ -12,6 +12,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $orderId = (int) ($_POST['order_id'] ?? 0);
     $newOrderStatus = (string) ($_POST['order_status'] ?? '');
     $newPaymentStatus = (string) ($_POST['payment_status'] ?? '');
+    $hasTrackingInput = array_key_exists('tracking_number', $_POST) || array_key_exists('courier', $_POST);
+    $postedTracking = trim((string) ($_POST['tracking_number'] ?? ''));
+    $postedCourier = trim((string) ($_POST['courier'] ?? ''));
+    if (function_exists('mb_substr')) {
+        $postedTracking = mb_substr($postedTracking, 0, 100);
+        $postedCourier = mb_substr($postedCourier, 0, 50);
+    } else {
+        $postedTracking = substr($postedTracking, 0, 100);
+        $postedCourier = substr($postedCourier, 0, 50);
+    }
+    if (strlen($postedTracking) > 100 || strlen($postedCourier) > 50) {
+        set_flash('error', t('flash.order.invalid_status'));
+        header('Location: orders.php');
+        exit();
+    }
 
     if ($orderId <= 0 || !in_array($newOrderStatus, $allowedOrderStatuses, true)) {
         set_flash('error', t('flash.order.invalid_status'));
@@ -21,7 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $curStmt = mysqli_prepare(
         $conn,
-        'SELECT o.order_status, p.payment_method, p.payment_status, p.payment_date
+        'SELECT o.order_status, o.tracking_number, o.courier, p.payment_method, p.payment_status, p.payment_date
          FROM orders o
          LEFT JOIN payments p ON o.order_id = p.order_id
          WHERE o.order_id = ?'
@@ -39,6 +54,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $oldOrderStatus = (string) $current['order_status'];
+    $effectiveTracking = $hasTrackingInput ? $postedTracking : (string) ($current['tracking_number'] ?? '');
+    $effectiveCourier = $hasTrackingInput ? $postedCourier : (string) ($current['courier'] ?? '');
+    $effectiveTracking = $effectiveTracking !== '' ? $effectiveTracking : null;
+    $effectiveCourier = $effectiveCourier !== '' ? $effectiveCourier : null;
 
     if ($oldOrderStatus === 'Cancelled' && $newOrderStatus !== 'Cancelled') {
         set_flash('error', t('flash.order.cancel_final'));
@@ -82,10 +101,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             mysqli_stmt_close($rStmt);
         }
 
-        $uOrd = mysqli_prepare($conn, 'UPDATE orders SET order_status = ? WHERE order_id = ?');
-        mysqli_stmt_bind_param($uOrd, 'si', $newOrderStatus, $orderId);
+        $uOrd = mysqli_prepare($conn, 'UPDATE orders SET order_status = ?, tracking_number = ?, courier = ? WHERE order_id = ?');
+        mysqli_stmt_bind_param($uOrd, 'sssi', $newOrderStatus, $effectiveTracking, $effectiveCourier, $orderId);
         mysqli_stmt_execute($uOrd);
         mysqli_stmt_close($uOrd);
+
+        if ($oldOrderStatus !== $newOrderStatus) {
+            log_order_status($conn, $orderId, $newOrderStatus, t('order.log.admin_update'));
+        }
 
         $paymentDate = $current['payment_date'];
         if ($effectivePaymentStatus === 'Paid' && empty($paymentDate)) {
@@ -112,12 +135,13 @@ $search = trim((string) ($_GET['search'] ?? ''));
 $statusFilter = trim((string) ($_GET['status'] ?? ''));
 $paymentFilter = trim((string) ($_GET['payment_status'] ?? ''));
 
-$sql = "SELECT o.order_id, o.order_number, o.voucher_code, o.discount_amount, o.total_amount, o.order_status, o.created_at,
+$sql = "SELECT o.order_id, o.order_number, o.voucher_code, o.discount_amount, o.shipping_method, o.shipping_cost,
+               o.tracking_number, o.courier, o.total_amount, o.order_status, o.created_at,
                u.full_name, u.email,
                a.recipient_name, a.phone, a.full_address, a.city,
                COALESCE(p.payment_method, 'COD') AS payment_method,
                COALESCE(p.payment_status, 'Pending') AS payment_status,
-               p.payment_date
+               p.payment_date, p.proof_image
         FROM orders o
         JOIN users u ON o.user_id = u.user_id
         LEFT JOIN addresses a ON o.address_id = a.address_id
@@ -169,6 +193,11 @@ if (!empty($ordersById)) {
         }
     }
 }
+
+foreach ($ordersById as $oid => &$orderRow) {
+    $orderRow['logs'] = get_order_status_logs($conn, (int) $oid);
+}
+unset($orderRow);
 
 return [
     'orders' => array_values($ordersById),

@@ -51,7 +51,10 @@ ob_start();
     </div>
     <div style="margin-top:12px;">
       <label><?= e(t('admin.products.gallery')) ?> <span class="field-note"><?= e(t('admin.products.gallery_hint')) ?></span></label>
-      <input type="file" name="gallery_images[]" accept="image/jpeg,image/png,image/webp" multiple>
+      <input type="file" name="gallery_images[]" accept="image/jpeg,image/png,image/webp" multiple data-gallery-input>
+      <div class="gallery-preview" data-gallery-preview>
+        <p class="field-note"><?= e(t('admin.products.gallery_preview_empty')) ?></p>
+      </div>
       <?php $editingGallery = $data['editing_gallery'] ?? []; ?>
       <?php if ($editing): ?>
         <?php if ($editingGallery !== []): ?>
@@ -117,6 +120,7 @@ ob_start();
     <table>
       <thead>
         <tr>
+          <th><?= e(t('admin.products.col_image')) ?></th>
           <th><?= e(t('admin.products.col_product')) ?></th>
           <th><?= e(t('admin.products.col_category')) ?></th>
           <th><?= e(t('admin.products.col_price')) ?></th>
@@ -128,6 +132,13 @@ ob_start();
         <?php $adminGallery = $data['editing_gallery'] ?? []; ?>
         <?php foreach (($data['products'] ?? []) as $prod): ?>
           <tr>
+            <td>
+              <?php if (!empty($prod['image'])): ?>
+                <img class="admin-thumb" src="../img/<?= e($prod['image']) ?>" alt="<?= e($prod['product_name']) ?>">
+              <?php else: ?>
+                <span class="admin-thumb admin-thumb-empty">—</span>
+              <?php endif; ?>
+            </td>
             <td><?= e($prod['product_name']) ?></td>
             <td><?= e($prod['category_name'] ? category_label((string) $prod['category_name']) : '-') ?></td>
             <td><?= format_rupiah($prod['price']) ?></td>

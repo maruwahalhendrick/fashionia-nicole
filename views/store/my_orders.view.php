@@ -41,6 +41,13 @@ $orders = $data['orders'] ?? [];
         </div>
       <?php endforeach; ?>
 
+      <div class="my-order-shipping">
+        <span><?= e(t('shipping.method')) ?>: <?= e(shipping_method_label((string) ($order['shipping_method'] ?? 'pickup'))) ?> · <?= format_rupiah($order['shipping_cost'] ?? 0) ?></span>
+        <?php if (!empty($order['tracking_number'])): ?>
+          <span><?= e(t('shipping.courier')) ?>: <?= e((string) ($order['courier'] ?? '-')) ?> · <?= e(t('shipping.tracking')) ?>: <strong><?= e((string) $order['tracking_number']) ?></strong></span>
+        <?php endif; ?>
+      </div>
+
       <?php if (in_array($order['payment_method'], ['Bank Transfer', 'E-Wallet'], true)): ?>
         <details class="order-payment-details">
           <summary><?= e(t('payment.view_details')) ?></summary>

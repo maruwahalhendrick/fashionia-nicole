@@ -13,3 +13,25 @@ function asset_url(string $path, bool $fromAdmin = false): string {
     $prefix = $fromAdmin ? '../' : '';
     return $prefix . ltrim($path, '/');
 }
+
+function color_swatch_hex(string $name): string {
+    $key = strtolower(trim($name));
+    $map = [
+        'black' => '#1c1c1c', 'hitam' => '#1c1c1c',
+        'white' => '#ffffff', 'putih' => '#ffffff',
+        'cream' => '#f1e5d0', 'krem' => '#f1e5d0',
+        'beige' => '#d8c3a5', 'khaki' => '#c3b091',
+        'navy' => '#1f2a44', 'biru' => '#3b6ea5', 'blue' => '#3b6ea5', 'denim' => '#4e6f9e',
+        'red' => '#b6363f', 'merah' => '#b6363f', 'maroon' => '#6e2233',
+        'green' => '#3f7d5a', 'hijau' => '#3f7d5a', 'olive' => '#6b7a3a',
+        'pink' => '#e8a3b4', 'rose' => '#d9899b',
+        'brown' => '#7a4b2a', 'coklat' => '#7a4b2a', 'tan' => '#c29a6b',
+        'grey' => '#8a8a8a', 'gray' => '#8a8a8a', 'abu' => '#8a8a8a', 'silver' => '#b9b9b9',
+        'yellow' => '#e5c84b', 'kuning' => '#e5c84b', 'gold' => '#c9a24a',
+        'purple' => '#7b5aa6', 'ungu' => '#7b5aa6', 'orange' => '#d9823b', 'oranye' => '#d9823b',
+    ];
+    if (isset($map[$key])) {
+        return $map[$key];
+    }
+    return '#d9c7cf';
+}

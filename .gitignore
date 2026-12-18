@@ -12,3 +12,7 @@ Thumbs.db
 sessions/
 .env
 .env.local
+
+# Payment proof uploads (runtime)
+uploads/proofs/*
+!uploads/proofs/.gitkeep

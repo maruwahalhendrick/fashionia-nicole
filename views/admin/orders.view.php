@@ -64,6 +64,10 @@ ob_start();
                     <option value="<?= e($status) ?>" <?= ($order['order_status'] ?? 'Pending') === $status ? 'selected' : '' ?>><?= e(status_label((string) $status)) ?></option>
                   <?php endforeach; ?>
                 </select>
+                <div class="order-tracking-fields">
+                  <input type="text" name="courier" value="<?= e((string) ($order['courier'] ?? '')) ?>" maxlength="50" placeholder="<?= e(t('admin.orders.courier_placeholder')) ?>" aria-label="<?= e(t('admin.orders.courier_short')) ?>">
+                  <input type="text" name="tracking_number" value="<?= e((string) ($order['tracking_number'] ?? '')) ?>" maxlength="100" placeholder="<?= e(t('admin.orders.tracking_placeholder')) ?>" aria-label="<?= e(t('admin.orders.tracking_short')) ?>">
+                </div>
                 <button type="submit" class="btn"><?= e(t('common.save')) ?></button>
               </form>
             </td>
@@ -85,6 +89,36 @@ ob_start();
                   <p><?= e($order['recipient_name'] ?? $order['full_name']) ?> · <?= e($order['phone'] ?? '-') ?></p>
                   <p><?= e($order['full_address'] ?? '-') ?>, <?= e($order['city'] ?? '-') ?></p>
                   <?php if (!empty($order['voucher_code'])): ?><p class="table-subtext"><?= e(t('admin.orders.voucher_discount', [':code' => (string) $order['voucher_code'], ':amount' => format_rupiah($order['discount_amount'] ?? 0)])) ?></p><?php endif; ?>
+
+                  <h4><?= e(t('admin.orders.shipping')) ?></h4>
+                  <p><?= e(shipping_method_label((string) ($order['shipping_method'] ?? 'pickup'))) ?> · <?= format_rupiah($order['shipping_cost'] ?? 0) ?></p>
+                  <?php if (!empty($order['tracking_number'])): ?>
+                    <p><?= e(t('shipping.courier')) ?>: <?= e((string) ($order['courier'] ?? '-')) ?> · <?= e(t('shipping.tracking')) ?>: <strong><?= e((string) $order['tracking_number']) ?></strong></p>
+                  <?php endif; ?>
+
+                  <h4><?= e(t('admin.orders.proof')) ?></h4>
+                  <?php if (!empty($order['proof_image'])): ?>
+                    <a href="../uploads/proofs/<?= e($order['proof_image']) ?>" target="_blank" rel="noopener">
+                      <img class="proof-thumb" src="../uploads/proofs/<?= e($order['proof_image']) ?>" alt="<?= e(t('admin.orders.proof')) ?>">
+                    </a>
+                  <?php else: ?>
+                    <p class="table-subtext"><?= e(t('admin.orders.no_proof')) ?></p>
+                  <?php endif; ?>
+
+                  <h4><?= e(t('admin.orders.logs')) ?></h4>
+                  <?php if (!empty($order['logs'])): ?>
+                    <ol class="status-timeline compact">
+                      <?php foreach ($order['logs'] as $log): ?>
+                        <li>
+                          <span class="badge badge-<?= strtolower(e($log['status'])) ?>"><?= e(status_label((string) $log['status'])) ?></span>
+                          <span class="status-timeline-note"><?= e((string) ($log['note'] ?? '')) ?></span>
+                          <small><?= e((string) $log['created_at']) ?></small>
+                        </li>
+                      <?php endforeach; ?>
+                    </ol>
+                  <?php else: ?>
+                    <p class="table-subtext"><?= e(t('order.status_log_empty')) ?></p>
+                  <?php endif; ?>
                 </div>
               </details>
             </td>

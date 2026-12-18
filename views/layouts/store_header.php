@@ -41,6 +41,7 @@ $flashes = $data['flashes'] ?? get_flashes();
             </div>
           </details>
         <?php else: ?>
+          <a href="track_order.php"><?= e(t('nav.track_order')) ?></a>
           <a href="login.php"><?= e(t('nav.login')) ?></a>
           <a class="store-link-cta" href="register.php"><?= e(t('nav.register')) ?></a>
         <?php endif; ?>
@@ -48,6 +49,14 @@ $flashes = $data['flashes'] ?? get_flashes();
       </nav>
     <?php endif; ?>
   </div>
+  <?php if (!$isAdmin): ?>
+    <?php $genderActive = strtolower(trim((string) ($data['filters']['gender'] ?? ''))); ?>
+    <nav class="gender-nav" aria-label="<?= e(t('gender.nav_aria')) ?>">
+      <a class="<?= $genderActive === '' ? 'active' : '' ?>" href="index.php"><?= e(t('gender.all')) ?></a>
+      <a class="<?= $genderActive === 'women' ? 'active' : '' ?>" href="index.php?gender=women"><?= e(t('gender.women')) ?></a>
+      <a class="<?= $genderActive === 'men' ? 'active' : '' ?>" href="index.php?gender=men"><?= e(t('gender.men')) ?></a>
+    </nav>
+  <?php endif; ?>
 </header>
 <main class="container">
   <?php foreach ($flashes as $flash): ?>

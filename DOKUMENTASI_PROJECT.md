@@ -57,7 +57,8 @@ fashionia-nicole/
 │   ├── migration_v3.sql                      # Migrasi harga per ukuran
 │   ├── migration_v4.sql                      # Promosi per produk & galeri demo
 │   ├── migration_v5.sql                      # 20 produk baru + galeri + promo
-│   └── migration_v6.sql                      # Konversi label ukuran natural (One Size, Medium, 38–42)
+│   ├── migration_v6.sql                      # Konversi label ukuran natural (One Size, Medium, 38–42)
+│   └── migration_v7.sql                      # Ongkir statis, resi/kurir, bukti bayar, log status pesanan
 ├── docs/                                     # PDF user guide
 ├── img/                                      # Gambar produk, logo, banner
 ├── tools/
@@ -173,8 +174,9 @@ Untuk pakaian dan sepatu, harga per ukuran naik Rp 10.000 dari ukuran terkecil. 
   3. `database/migration_v4.sql`
   4. `database/migration_v5.sql`
   5. `database/migration_v6.sql` (hanya untuk database yang sudah pernah menjalankan v5 versi lama)
+  6. `database/migration_v7.sql` (ongkir statis, resi/kurir, bukti bayar, log status pesanan)
 
-`migration_v5.sql` memakai `INSERT IGNORE` dan ID eksplisit, sehingga aman dijalankan ulang tanpa menggandakan data. `migration_v6.sql` mengubah kolom ukuran menjadi `varchar(20)` dan mengganti varian produk 27–35 agar memakai label natural.
+`migration_v5.sql` memakai `INSERT IGNORE` dan ID eksplisit, sehingga aman dijalankan ulang tanpa menggandakan data. `migration_v6.sql` mengubah kolom ukuran menjadi `varchar(20)` dan mengganti varian produk 27–35 agar memakai label natural. `migration_v7.sql` menambahkan kolom ongkir, resi/kurir, dan bukti bayar, serta tabel `order_status_logs` (riwayat status pesanan).
 
 ---
 

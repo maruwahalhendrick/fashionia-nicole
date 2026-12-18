@@ -136,8 +136,12 @@ CREATE TABLE `orders` (
   `order_number` varchar(50) NOT NULL,
   `voucher_code` varchar(50) DEFAULT NULL,
   `discount_amount` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `shipping_method` varchar(50) NOT NULL DEFAULT 'pickup',
+  `shipping_cost` decimal(12,2) NOT NULL DEFAULT 0.00,
   `total_amount` decimal(12,2) NOT NULL,
   `order_status` varchar(30) DEFAULT 'Pending',
+  `tracking_number` varchar(100) DEFAULT NULL,
+  `courier` varchar(50) DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
@@ -186,6 +190,32 @@ INSERT INTO `order_items` (`order_item_id`, `order_id`, `product_id`, `product_n
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `order_status_logs`
+--
+
+CREATE TABLE `order_status_logs` (
+  `log_id` int(11) NOT NULL,
+  `order_id` int(11) NOT NULL,
+  `status` varchar(30) NOT NULL,
+  `note` varchar(255) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Dumping data for table `order_status_logs`
+--
+
+INSERT INTO `order_status_logs` (`log_id`, `order_id`, `status`, `note`, `created_at`) VALUES
+(1, 1, 'Delivered', 'Status awal pesanan', '2026-12-05 17:00:28'),
+(2, 2, 'Delivered', 'Status awal pesanan', '2026-12-05 20:36:26'),
+(3, 3, 'Pending', 'Status awal pesanan', '2026-12-07 15:36:08'),
+(4, 4, 'Delivered', 'Status awal pesanan', '2026-12-07 22:58:16'),
+(5, 5, 'Shipped', 'Status awal pesanan', '2026-12-08 00:34:47'),
+(6, 6, 'Shipped', 'Status awal pesanan', '2026-12-08 06:47:15');
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `payments`
 --
 
@@ -194,7 +224,8 @@ CREATE TABLE `payments` (
   `order_id` int(11) NOT NULL,
   `payment_method` varchar(50) NOT NULL,
   `payment_status` varchar(30) DEFAULT 'Pending',
-  `payment_date` timestamp NULL DEFAULT NULL
+  `payment_date` timestamp NULL DEFAULT NULL,
+  `proof_image` varchar(255) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
@@ -655,6 +686,10 @@ ALTER TABLE `payments`
   ADD PRIMARY KEY (`payment_id`),
   ADD KEY `order_id` (`order_id`);
 
+ALTER TABLE `order_status_logs`
+  ADD PRIMARY KEY (`log_id`),
+  ADD KEY `order_status_logs_order_id` (`order_id`);
+
 ALTER TABLE `products`
   ADD PRIMARY KEY (`product_id`),
   ADD KEY `category_id` (`category_id`);
@@ -732,6 +767,9 @@ ALTER TABLE `users`
 ALTER TABLE `vouchers`
   MODIFY `voucher_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
 
+ALTER TABLE `order_status_logs`
+  MODIFY `log_id` int(11) NOT NULL AUTO_INCREMENT;
+
 --
 -- Constraints for dumped tables
 --
@@ -765,6 +803,9 @@ ALTER TABLE `product_images`
 
 ALTER TABLE `product_colors`
   ADD CONSTRAINT `product_colors_ibfk_1` FOREIGN KEY (`product_id`) REFERENCES `products` (`product_id`) ON DELETE CASCADE;
+
+ALTER TABLE `order_status_logs`
+  ADD CONSTRAINT `order_status_logs_ibfk_1` FOREIGN KEY (`order_id`) REFERENCES `orders` (`order_id`) ON DELETE CASCADE;
 
 ALTER TABLE `product_variants`
   ADD CONSTRAINT `product_variants_ibfk_1` FOREIGN KEY (`product_id`) REFERENCES `products` (`product_id`) ON DELETE CASCADE;
