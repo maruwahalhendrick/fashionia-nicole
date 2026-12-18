@@ -21,6 +21,7 @@ CREATE TABLE product_images (image_id INTEGER PRIMARY KEY AUTOINCREMENT, product
 CREATE TABLE promotions (promotion_id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INT, promotion_name TEXT, description TEXT, discount_type TEXT, discount_value REAL, start_date TEXT, end_date TEXT, status TEXT DEFAULT 'active', created_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE product_variants (variant_id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INT, size TEXT, price REAL, stock INT NOT NULL DEFAULT 0, UNIQUE(product_id,size));
 CREATE TABLE product_colors (color_id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INT, color_name TEXT, UNIQUE(product_id,color_name));
+CREATE TABLE product_color_images (color_image_id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INT, color_name TEXT, image_name TEXT, sort_order INT DEFAULT 1);
 CREATE TABLE users (user_id INTEGER PRIMARY KEY AUTOINCREMENT, full_name TEXT, email TEXT UNIQUE, password TEXT, phone TEXT, role TEXT DEFAULT 'customer', created_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE vouchers (voucher_id INTEGER PRIMARY KEY AUTOINCREMENT, voucher_code TEXT UNIQUE, description TEXT, discount_type TEXT, discount_value REAL, minimum_purchase REAL DEFAULT 0, start_date TEXT, end_date TEXT, usage_limit INT, status TEXT DEFAULT 'active', created_at TEXT DEFAULT CURRENT_TIMESTAMP);
 """
@@ -78,6 +79,7 @@ try:
     guest = client()
     s, _, h = req(guest, "/")
     check("guest can view catalog in default English", s == 200 and "Elegant Women Outfit" in h and "All Products" in h and "Semua Produk" not in h)
+    check("guest catalog hides wishlist button until login", 'data-wishlist-toggle' not in h and 'data-wishlist-user' not in h)
     check("homepage shows crossed original price and discounted price", 'class="price-original"' in h and 'class="price-sale"' in h and "212.500" in h)
     check("catalog includes 20 new products", "Floral Midi Dress" in h and "Classic Baseball Cap" in h)
     low = q("select product_name from products order by price asc, product_id desc limit 1")[0]["product_name"]
@@ -98,6 +100,8 @@ try:
     check("shoes detail uses EU sizes 38-42", 'value="38"' in h and 'value="42"' in h and 'value="XL"' not in h)
     _, _, h = req(guest, "/product_details.php?id=1")
     check("product detail has S-XL prices and color variants", 'name="selected_size"' in h and 'value="XL"' in h and 'data-original="280000"' in h and 'name="selected_color"' in h and 'value="Black"' in h)
+    check("guest PDP hides wishlist button until login", 'data-wishlist-toggle' not in h and 'data-wishlist-user' not in h)
+    check("PDP color radios carry per-color gallery images", 'data-color-images=' in h and 'women1_black.jpg' in h and 'women1_alt.jpeg' in h and 'women1_navy.jpg' in h)
     check("product detail exposes per-size stock and qty max", 'data-stock="6"' in h and 'data-stock="3"' in h and 'max="6"' in h and 'is-out-of-stock' not in h)
     c = sqlite3.connect(DB)
     for sz, st in (("S", 0), ("M", 3), ("L", 4), ("XL", 5)):

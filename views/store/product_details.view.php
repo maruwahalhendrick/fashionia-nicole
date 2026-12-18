@@ -5,6 +5,8 @@ require APP_ROOT . '/views/layouts/store_header.php';
 $user = current_user();
 $sizeDeals = $data['size_deals'] ?? [];
 $colorOptions = $data['color_options'] ?? [];
+$colorImages = $data['color_images'] ?? [];
+$canWishlist = $user !== null && ($user['role'] ?? '') !== 'admin';
 $sizePrices = $data['size_prices'] ?? [];
 $similarProducts = $data['similar_products'] ?? [];
 $hasVariants = $sizePrices !== [];
@@ -51,25 +53,27 @@ $shareMessage = $product ? t('catalog.share_query', [
   </div>
 <?php else: ?>
   <div class="card product-layout">
-    <div class="product-gallery">
-      <?php $galleryImages = $data['gallery_images'] ?? (!empty($product['image']) ? [$product['image']] : []); ?>
+    <div class="product-gallery" data-gallery-alt="<?= e($product['product_name']) ?>">
+      <?php
+        $fallbackGallery = $data['gallery_images'] ?? (!empty($product['image']) ? [$product['image']] : []);
+        $galleryImages = ($firstColor !== '' && !empty($colorImages[$firstColor]))
+            ? $colorImages[$firstColor]
+            : $fallbackGallery;
+        $hasMultipleGallery = count($galleryImages) > 1;
+      ?>
       <?php if ($galleryImages !== []): ?>
         <div class="product-gallery-stage">
           <img class="product-gallery-main" data-gallery-main src="img/<?= e($galleryImages[0]) ?>" alt="<?= e($product['product_name']) ?>">
-          <?php if (count($galleryImages) > 1): ?>
-            <button type="button" class="product-gallery-nav product-gallery-prev" data-gallery-prev aria-label="<?= e(t('catalog.gallery_prev')) ?>">&#8249;</button>
-            <button type="button" class="product-gallery-nav product-gallery-next" data-gallery-next aria-label="<?= e(t('catalog.gallery_next')) ?>">&#8250;</button>
-          <?php endif; ?>
+          <button type="button" class="product-gallery-nav product-gallery-prev" data-gallery-prev aria-label="<?= e(t('catalog.gallery_prev')) ?>"<?= $hasMultipleGallery ? '' : ' hidden' ?>>&#8249;</button>
+          <button type="button" class="product-gallery-nav product-gallery-next" data-gallery-next aria-label="<?= e(t('catalog.gallery_next')) ?>"<?= $hasMultipleGallery ? '' : ' hidden' ?>>&#8250;</button>
         </div>
-        <?php if (count($galleryImages) > 1): ?>
-          <div class="product-gallery-thumbs">
-            <?php foreach ($galleryImages as $index => $galleryImage): ?>
-              <button type="button" class="product-gallery-thumb<?= $index === 0 ? ' active' : '' ?>" data-gallery-thumb="img/<?= e($galleryImage) ?>" data-gallery-index="<?= (int) $index ?>" aria-label="<?= e($product['product_name']) ?> <?= (int) ($index + 1) ?>">
-                <img src="img/<?= e($galleryImage) ?>" alt="<?= e($product['product_name']) ?> <?= (int) ($index + 1) ?>">
-              </button>
-            <?php endforeach; ?>
-          </div>
-        <?php endif; ?>
+        <div class="product-gallery-thumbs" data-gallery-thumbs<?= $hasMultipleGallery ? '' : ' hidden' ?>>
+          <?php foreach ($galleryImages as $index => $galleryImage): ?>
+            <button type="button" class="product-gallery-thumb<?= $index === 0 ? ' active' : '' ?>" data-gallery-thumb="img/<?= e($galleryImage) ?>" data-gallery-index="<?= (int) $index ?>" aria-label="<?= e($product['product_name']) ?> <?= (int) ($index + 1) ?>">
+              <img src="img/<?= e($galleryImage) ?>" alt="<?= e($product['product_name']) ?> <?= (int) ($index + 1) ?>">
+            </button>
+          <?php endforeach; ?>
+        </div>
       <?php endif; ?>
     </div>
 
@@ -136,8 +140,14 @@ $shareMessage = $product ? t('catalog.share_query', [
               <legend><?= e(t('catalog.choose_color')) ?></legend>
               <div class="variant-options">
                 <?php foreach ($colorOptions as $index => $color): ?>
+                  <?php
+                    $mappedImgs = !empty($colorImages[$color]) ? $colorImages[$color] : $fallbackGallery;
+                    $mappedPaths = array_map(static fn (string $img): string => 'img/' . $img, $mappedImgs);
+                  ?>
                   <label class="variant-pill">
-                    <input type="radio" name="selected_color" value="<?= e($color) ?>" <?= $index === 0 ? 'checked' : '' ?> required>
+                    <input type="radio" name="selected_color" value="<?= e($color) ?>"
+                           data-color-images="<?= e((string) json_encode($mappedPaths, JSON_UNESCAPED_SLASHES)) ?>"
+                           <?= $index === 0 ? 'checked' : '' ?> required>
                     <span class="swatch-dot" style="background:<?= e(color_swatch_hex((string) $color)) ?>"></span>
                     <span><?= e($color) ?></span>
                   </label>
@@ -156,12 +166,14 @@ $shareMessage = $product ? t('catalog.share_query', [
           <p class="field-note" style="margin-top:10px;"><?= e(t('catalog.guest_cart_note')) ?></p>
         <?php endif; ?>
         <div class="pdp-actions">
-          <button type="button" class="btn btn-secondary" data-wishlist-toggle="<?= (int) $product['product_id'] ?>"
-                  data-label-add="<?= e(t('catalog.wishlist_add')) ?>" data-label-remove="<?= e(t('catalog.wishlist_remove')) ?>"
-                  aria-pressed="false">
-            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 20.5s-7.2-4.4-9.3-8.5C.8 8.6 2.7 5 6.2 5c2.1 0 3.7 1.1 4.6 2.6h2.4C14.1 6.1 15.7 5 17.8 5c3.5 0 5.4 3.6 3.5 7-2.1 4.1-9.3 8.5-9.3 8.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-            <span data-wishlist-label><?= e(t('catalog.wishlist_add')) ?></span>
-          </button>
+          <?php if ($canWishlist): ?>
+            <button type="button" class="btn btn-secondary" data-wishlist-toggle="<?= (int) $product['product_id'] ?>"
+                    data-label-add="<?= e(t('catalog.wishlist_add')) ?>" data-label-remove="<?= e(t('catalog.wishlist_remove')) ?>"
+                    aria-pressed="false">
+              <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 20.5s-7.2-4.4-9.3-8.5C.8 8.6 2.7 5 6.2 5c2.1 0 3.7 1.1 4.6 2.6h2.4C14.1 6.1 15.7 5 17.8 5c3.5 0 5.4 3.6 3.5 7-2.1 4.1-9.3 8.5-9.3 8.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+              <span data-wishlist-label><?= e(t('catalog.wishlist_add')) ?></span>
+            </button>
+          <?php endif; ?>
           <a class="btn btn-secondary btn-wa" data-wa-link href="<?= e(whatsapp_url($shareMessage)) ?>" target="_blank" rel="noopener"><?= e(t('catalog.share_whatsapp')) ?></a>
           <button type="button" class="btn btn-secondary" data-copy-link data-copied-label="<?= e(t('catalog.link_copied')) ?>"><?= e(t('catalog.copy_link')) ?></button>
         </div>

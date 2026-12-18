@@ -25,6 +25,7 @@ $sizePrices = [];
 $colorOptions = [];
 $sizeDeals = [];
 $galleryImages = [];
+$colorImages = [];
 $similarProducts = [];
 if ($product) {
     $galleryImages = get_product_gallery($conn, (int) $product['product_id'], (string) ($product['image'] ?? ''));
@@ -33,6 +34,7 @@ if ($product) {
         $sizePrices[(string) $sizeLabel] = $variant['price'];
     }
     $colorOptions = get_product_colors($conn, (int) $product['product_id']);
+    $colorImages = get_product_color_images($conn, (int) $product['product_id']);
     $promotions = get_active_promotions($conn);
     if (!empty($sizePrices)) {
         $sizeDeals = get_product_size_deals($sizePrices, $promotions, (int) $product['product_id']);
@@ -115,6 +117,7 @@ return [
     'size_deals' => $sizeDeals,
     'color_options' => $colorOptions,
     'gallery_images' => $galleryImages,
+    'color_images' => $colorImages,
     'similar_products' => array_slice($similarProducts, 0, 4),
     'cart_count' => get_cart_count($conn, $user ? $user['user_id'] : null),
     'flashes' => get_flashes(),

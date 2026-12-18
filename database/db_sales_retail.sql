@@ -498,6 +498,142 @@ INSERT INTO `product_colors` (`color_id`, `product_id`, `color_name`) VALUES
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `product_color_images`
+--
+
+CREATE TABLE `product_color_images` (
+  `color_image_id` int(11) NOT NULL,
+  `product_id` int(11) NOT NULL,
+  `color_name` varchar(50) NOT NULL,
+  `image_name` varchar(255) NOT NULL,
+  `sort_order` int(11) NOT NULL DEFAULT 1
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Dumping data for table `product_color_images`
+--
+
+INSERT INTO `product_color_images` (`color_image_id`, `product_id`, `color_name`, `image_name`, `sort_order`) VALUES
+(1, 1, 'Black', 'women1_black.jpg', 1),
+(2, 1, 'Cream', 'women1.jpeg', 1),
+(3, 1, 'Cream', 'women1_alt.jpeg', 2),
+(4, 1, 'Navy', 'women1_navy.jpg', 1),
+(5, 2, 'Black', 'women2_black.jpg', 1),
+(6, 2, 'White', 'women2_white.jpg', 1),
+(7, 2, 'Cream', 'women2_cream.jpg', 1),
+(8, 3, 'Black', 'women3_black.jpg', 1),
+(9, 3, 'Cream', 'women3_cream.jpg', 1),
+(10, 4, 'Black', 'women4_black.jpg', 1),
+(11, 4, 'Navy', 'women4_navy.jpg', 1),
+(12, 5, 'Black', 'men1.jpeg', 1),
+(13, 5, 'Navy', 'men1_navy.jpg', 1),
+(14, 5, 'Grey', 'men1_grey.jpg', 1),
+(15, 6, 'White', 'men2_white.jpg', 1),
+(16, 6, 'Black', 'men2_black.jpg', 1),
+(17, 6, 'Navy', 'men2_navy.jpg', 1),
+(18, 7, 'Black', 'men3.jpeg', 1),
+(19, 7, 'Grey', 'men3_grey.jpg', 1),
+(20, 8, 'Black', 'shoes1.jpeg', 1),
+(21, 8, 'White', 'shoes1_white.jpg', 1),
+(22, 9, 'Cream', 'shoes2.jpeg', 1),
+(23, 9, 'Black', 'shoes2_black.jpg', 1),
+(24, 10, 'Black', 'shoes3.jpeg', 1),
+(25, 10, 'White', 'shoes3_white.jpg', 1),
+(26, 11, 'Black', 'bags1.jpeg', 1),
+(27, 11, 'Black', 'bags1_alt.jpeg', 2),
+(28, 11, 'Brown', 'bags1_brown.jpg', 1),
+(29, 12, 'Brown', 'bags2_brown.jpg', 1),
+(30, 12, 'Black', 'bags2_black.jpg', 1),
+(31, 12, 'Cream', 'bags2_cream.jpg', 1),
+(32, 13, 'Black', 'bags3.jpeg', 1),
+(33, 13, 'Brown', 'bags3_brown.jpg', 1),
+(34, 14, 'Gold', 'accessories1_gold.jpg', 1),
+(35, 14, 'Silver', 'accessories1_silver.jpg', 1),
+(36, 14, 'Black', 'accessories1.jpeg', 1),
+(37, 15, 'Gold', 'accessories2.jpeg', 1),
+(38, 15, 'Silver', 'accessories2_silver.jpg', 1),
+(39, 16, 'Cream', 'prod_women_dress.jpg', 1),
+(40, 16, 'Cream', 'prod_women_dress_alt.jpg', 2),
+(41, 16, 'Navy', 'prod_women_dress_navy.jpg', 1),
+(42, 16, 'Dusty Pink', 'prod_women_dress_dusty_pink.jpg', 1),
+(43, 17, 'White', 'prod_women_blouse_white.jpg', 1),
+(44, 17, 'Sage', 'prod_women_blouse.jpg', 1),
+(45, 17, 'Sage', 'prod_women_blouse_alt.jpg', 2),
+(46, 17, 'Black', 'prod_women_blouse_black.jpg', 1),
+(47, 18, 'Charcoal', 'prod_women_blazer.jpg', 1),
+(48, 18, 'Charcoal', 'prod_women_blazer_alt.jpg', 2),
+(49, 18, 'Beige', 'prod_women_blazer_beige.jpg', 1),
+(50, 18, 'Navy', 'prod_women_blazer_navy.jpg', 1),
+(51, 19, 'Black', 'prod_women_skirt_black.jpg', 1),
+(52, 19, 'Olive', 'prod_women_skirt_olive.jpg', 1),
+(53, 19, 'Mocha', 'prod_women_skirt.jpg', 1),
+(54, 19, 'Mocha', 'prod_women_skirt_alt.jpg', 2),
+(55, 20, 'Cream', 'prod_women_cardigan.jpg', 1),
+(56, 20, 'Cream', 'prod_women_cardigan_alt.jpg', 2),
+(57, 20, 'Dusty Pink', 'prod_women_cardigan_dusty_pink.jpg', 1),
+(58, 20, 'Grey', 'prod_women_cardigan_grey.jpg', 1),
+(59, 21, 'Emerald', 'prod_women_set.jpg', 1),
+(60, 21, 'Emerald', 'prod_women_set_alt.jpg', 2),
+(61, 21, 'Black', 'prod_women_set_black.jpg', 1),
+(62, 21, 'Champagne', 'prod_women_set_champagne.jpg', 1),
+(63, 22, 'White', 'prod_men_shirt_white.jpg', 1),
+(64, 22, 'Light Blue', 'prod_men_shirt.jpg', 1),
+(65, 22, 'Light Blue', 'prod_men_shirt_alt.jpg', 2),
+(66, 22, 'Black', 'prod_men_shirt_black.jpg', 1),
+(67, 23, 'Black', 'prod_men_tshirt.jpg', 1),
+(68, 23, 'Black', 'prod_men_tshirt_alt.jpg', 2),
+(69, 23, 'White', 'prod_men_tshirt_white.jpg', 1),
+(70, 23, 'Sand', 'prod_men_tshirt_sand.jpg', 1),
+(71, 24, 'Black', 'prod_men_jacket_black.jpg', 1),
+(72, 24, 'Olive', 'prod_men_jacket.jpg', 1),
+(73, 24, 'Olive', 'prod_men_jacket_alt.jpg', 2),
+(74, 24, 'Navy', 'prod_men_jacket_navy.jpg', 1),
+(75, 25, 'Khaki', 'prod_men_chinos.jpg', 1),
+(76, 25, 'Khaki', 'prod_men_chinos_alt.jpg', 2),
+(77, 25, 'Navy', 'prod_men_chinos_navy.jpg', 1),
+(78, 25, 'Black', 'prod_men_chinos_black.jpg', 1),
+(79, 26, 'Navy', 'prod_men_polo.jpg', 1),
+(80, 26, 'Navy', 'prod_men_polo_alt.jpg', 2),
+(81, 26, 'White', 'prod_men_polo_white.jpg', 1),
+(82, 26, 'Maroon', 'prod_men_polo_maroon.jpg', 1),
+(83, 27, 'White', 'prod_shoes_canvas.jpg', 1),
+(84, 27, 'White', 'prod_shoes_canvas_alt.jpg', 2),
+(85, 27, 'Black', 'prod_shoes_canvas_black.jpg', 1),
+(86, 27, 'Navy', 'prod_shoes_canvas_navy.jpg', 1),
+(87, 28, 'Brown', 'prod_shoes_loafers.jpg', 1),
+(88, 28, 'Brown', 'prod_shoes_loafers_alt.jpg', 2),
+(89, 28, 'Black', 'prod_shoes_loafers_black.jpg', 1),
+(90, 29, 'Tan', 'prod_shoes_sandals.jpg', 1),
+(91, 29, 'Tan', 'prod_shoes_sandals_alt.jpg', 2),
+(92, 29, 'Black', 'prod_shoes_sandals_black.jpg', 1),
+(93, 30, 'Taupe', 'prod_shoes_boots.jpg', 1),
+(94, 30, 'Taupe', 'prod_shoes_boots_alt.jpg', 2),
+(95, 30, 'Black', 'prod_shoes_boots_black.jpg', 1),
+(96, 30, 'Brown', 'prod_shoes_boots_brown.jpg', 1),
+(97, 31, 'Tan', 'prod_bags_tote.jpg', 1),
+(98, 31, 'Tan', 'prod_bags_tote_alt.jpg', 2),
+(99, 31, 'Black', 'prod_bags_tote_black.jpg', 1),
+(100, 31, 'Cream', 'prod_bags_tote_cream.jpg', 1),
+(101, 32, 'Black', 'prod_bags_sling.jpg', 1),
+(102, 32, 'Black', 'prod_bags_sling_alt.jpg', 2),
+(103, 32, 'Brown', 'prod_bags_sling_brown.jpg', 1),
+(104, 32, 'Cream', 'prod_bags_sling_cream.jpg', 1),
+(105, 33, 'Black', 'prod_bags_backpack_black.jpg', 1),
+(106, 33, 'Grey', 'prod_bags_backpack_grey.jpg', 1),
+(107, 33, 'Navy', 'prod_bags_backpack.jpg', 1),
+(108, 33, 'Navy', 'prod_bags_backpack_alt.jpg', 2),
+(109, 34, 'Silver', 'prod_acc_watch.jpg', 1),
+(110, 34, 'Silver', 'prod_acc_watch_alt.jpg', 2),
+(111, 34, 'Gold', 'prod_acc_watch_gold.jpg', 1),
+(112, 34, 'Black', 'prod_acc_watch_black.jpg', 1),
+(113, 35, 'Black', 'prod_acc_cap.jpg', 1),
+(114, 35, 'Black', 'prod_acc_cap_alt.jpg', 2),
+(115, 35, 'Navy', 'prod_acc_cap_navy.jpg', 1),
+(116, 35, 'Beige', 'prod_acc_cap_beige.jpg', 1);
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `product_variants`
 --
 
@@ -706,6 +842,10 @@ ALTER TABLE `product_colors`
   ADD PRIMARY KEY (`color_id`),
   ADD UNIQUE KEY `product_color` (`product_id`,`color_name`);
 
+ALTER TABLE `product_color_images`
+  ADD PRIMARY KEY (`color_image_id`),
+  ADD KEY `idx_product_color_images_lookup` (`product_id`,`color_name`,`sort_order`);
+
 ALTER TABLE `product_variants`
   ADD PRIMARY KEY (`variant_id`),
   ADD UNIQUE KEY `product_size` (`product_id`,`size`);
@@ -759,6 +899,9 @@ ALTER TABLE `product_images`
 ALTER TABLE `product_colors`
   MODIFY `color_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=97;
 
+ALTER TABLE `product_color_images`
+  MODIFY `color_image_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=117;
+
 ALTER TABLE `product_variants`
   MODIFY `variant_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=130;
 
@@ -807,6 +950,9 @@ ALTER TABLE `product_images`
 
 ALTER TABLE `product_colors`
   ADD CONSTRAINT `product_colors_ibfk_1` FOREIGN KEY (`product_id`) REFERENCES `products` (`product_id`) ON DELETE CASCADE;
+
+ALTER TABLE `product_color_images`
+  ADD CONSTRAINT `product_color_images_ibfk_1` FOREIGN KEY (`product_id`) REFERENCES `products` (`product_id`) ON DELETE CASCADE;
 
 ALTER TABLE `order_status_logs`
   ADD CONSTRAINT `order_status_logs_ibfk_1` FOREIGN KEY (`order_id`) REFERENCES `orders` (`order_id`) ON DELETE CASCADE;

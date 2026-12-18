@@ -208,7 +208,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!items.length) {
       const empty = document.createElement('div');
       empty.className = 'search-suggestion-empty';
-      empty.textContent = 'Tidak ada produk untuk "' + query + '"';
+      empty.textContent = (document.documentElement.lang === 'en' ? 'No products found for "' : 'Tidak ada produk untuk "') + query + '"';
       box.appendChild(empty);
       box.hidden = false;
       return;
@@ -310,33 +310,81 @@ document.addEventListener('DOMContentLoaded', () => {
   syncActive();
 });
 
-/* Product detail image gallery */
+/* Product detail image gallery + color-to-image switching */
 document.addEventListener('DOMContentLoaded', () => {
   const main = document.querySelector('[data-gallery-main]');
-  const thumbs = [...document.querySelectorAll('[data-gallery-thumb]')];
-  if (!main || thumbs.length < 2) return;
+  if (!main) return;
+  const galleryRoot = main.closest('.product-gallery');
+  const thumbsWrap = document.querySelector('[data-gallery-thumbs]');
   const prev = document.querySelector('[data-gallery-prev]');
   const next = document.querySelector('[data-gallery-next]');
+  const altBase = galleryRoot?.dataset.galleryAlt || main.alt || '';
+  let images = [...document.querySelectorAll('[data-gallery-thumb]')].map((t) => t.dataset.galleryThumb).filter(Boolean);
+  if (!images.length && main.getAttribute('src')) images = [main.getAttribute('src')];
   let current = 0;
 
-  const show = (index) => {
-    current = (index + thumbs.length) % thumbs.length;
-    const thumb = thumbs[current];
-    main.src = thumb.dataset.galleryThumb || thumb.src;
-    thumbs.forEach((t, i) => t.classList.toggle('active', i === current));
+  const renderGallery = (nextImages) => {
+    if (!Array.isArray(nextImages) || !nextImages.length) return;
+    images = nextImages;
+    current = 0;
+    const multi = images.length > 1;
+    if (prev) prev.hidden = !multi;
+    if (next) next.hidden = !multi;
+    if (thumbsWrap) {
+      thumbsWrap.hidden = !multi;
+      thumbsWrap.innerHTML = '';
+      images.forEach((src, index) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'product-gallery-thumb' + (index === 0 ? ' active' : '');
+        btn.dataset.galleryThumb = src;
+        btn.dataset.galleryIndex = String(index);
+        btn.setAttribute('aria-label', `${altBase} ${index + 1}`.trim());
+        const img = document.createElement('img');
+        img.src = src;
+        img.alt = `${altBase} ${index + 1}`.trim();
+        btn.appendChild(img);
+        btn.addEventListener('click', () => show(index));
+        thumbsWrap.appendChild(btn);
+      });
+    }
+    show(0);
   };
 
-  thumbs.forEach((thumb, index) => {
+  const show = (index) => {
+    if (!images.length) return;
+    current = (index + images.length) % images.length;
+    main.src = images[current];
+    if (thumbsWrap) {
+      thumbsWrap.querySelectorAll('[data-gallery-thumb]').forEach((t, i) => {
+        t.classList.toggle('active', i === current);
+      });
+    }
+  };
+
+  document.querySelectorAll('[data-gallery-thumb]').forEach((thumb, index) => {
     thumb.addEventListener('click', () => show(index));
   });
-  if (prev) prev.addEventListener('click', () => show(current - 1));
-  if (next) next.addEventListener('click', () => show(current + 1));
+  if (prev) prev.addEventListener('click', () => { if (images.length > 1) show(current - 1); });
+  if (next) next.addEventListener('click', () => { if (images.length > 1) show(current + 1); });
   document.addEventListener('keydown', (event) => {
+    if (images.length < 2) return;
     const tag = (event.target && event.target.tagName) || '';
     if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return;
     if (event.key === 'ArrowLeft') show(current - 1);
     if (event.key === 'ArrowRight') show(current + 1);
   });
+
+  const colorInputs = [...document.querySelectorAll('input[name="selected_color"][data-color-images]')];
+  const applyColorImages = (input) => {
+    try {
+      const parsed = JSON.parse(input.dataset.colorImages || '[]');
+      if (Array.isArray(parsed) && parsed.length) renderGallery(parsed);
+    } catch (error) {}
+  };
+  colorInputs.forEach((input) => input.addEventListener('change', () => {
+    if (input.checked) applyColorImages(input);
+  }));
 });
 
 /* Catalog filter drawer + auto-submit selects */
@@ -356,11 +404,12 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 });
 
-/* Wishlist (localStorage) */
+/* Wishlist (localStorage, scoped per logged-in customer) */
 document.addEventListener('DOMContentLoaded', () => {
-  const KEY = 'fashionia_wishlist';
+  const userId = document.body?.dataset?.wishlistUser || '';
   const buttons = [...document.querySelectorAll('[data-wishlist-toggle]')];
-  if (!buttons.length) return;
+  if (!userId || !buttons.length) return;
+  const KEY = `fashionia_wishlist_u${userId}`;
   const read = () => {
     try {
       const parsed = JSON.parse(localStorage.getItem(KEY) || '[]');

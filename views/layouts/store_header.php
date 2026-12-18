@@ -14,7 +14,7 @@ $flashes = $data['flashes'] ?? get_flashes();
   <title><?= e($pageTitle) ?> — Fashionia</title>
   <link rel="stylesheet" href="assets/css/store.css">
 </head>
-<body>
+<body<?= ($user && !$isAdmin) ? ' data-wishlist-user="' . (int) $user['user_id'] . '"' : '' ?>>
 <header class="store-header<?= $isAdmin ? ' store-header-admin' : '' ?>">
   <div class="store-nav">
     <a class="store-brand" href="index.php" aria-label="<?= e(t('header.home_aria')) ?>"><img src="img/logo-fashionia.svg" alt="Fashionia"></a>

@@ -3,6 +3,8 @@
 $isOut = (int) $product['stock'] <= 0;
 $isOnSale = !empty($product['has_discount']);
 $cardColors = $product['colors'] ?? [];
+$cardUser = current_user();
+$canWishlist = $cardUser !== null && ($cardUser['role'] ?? '') !== 'admin';
 ?>
 <article class="card product-card">
   <div class="product-media-wrap">
@@ -18,12 +20,14 @@ $cardColors = $product['colors'] ?? [];
         <?php endif; ?>
       </div>
     </a>
-    <button type="button" class="wishlist-btn" data-wishlist-toggle="<?= (int) $product['product_id'] ?>"
-            data-label-add="<?= e(t('catalog.wishlist_add')) ?>" data-label-remove="<?= e(t('catalog.wishlist_remove')) ?>"
-            aria-pressed="false" aria-label="<?= e(t('catalog.wishlist_add')) ?>"
-            title="<?= e(t('catalog.wishlist_add')) ?>">
-      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 20.5s-7.2-4.4-9.3-8.5C.8 8.6 2.7 5 6.2 5c2.1 0 3.7 1.1 4.6 2.6h2.4C14.1 6.1 15.7 5 17.8 5c3.5 0 5.4 3.6 3.5 7-2.1 4.1-9.3 8.5-9.3 8.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-    </button>
+    <?php if ($canWishlist): ?>
+      <button type="button" class="wishlist-btn" data-wishlist-toggle="<?= (int) $product['product_id'] ?>"
+              data-label-add="<?= e(t('catalog.wishlist_add')) ?>" data-label-remove="<?= e(t('catalog.wishlist_remove')) ?>"
+              aria-pressed="false" aria-label="<?= e(t('catalog.wishlist_add')) ?>"
+              title="<?= e(t('catalog.wishlist_add')) ?>">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 20.5s-7.2-4.4-9.3-8.5C.8 8.6 2.7 5 6.2 5c2.1 0 3.7 1.1 4.6 2.6h2.4C14.1 6.1 15.7 5 17.8 5c3.5 0 5.4 3.6 3.5 7-2.1 4.1-9.3 8.5-9.3 8.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      </button>
+    <?php endif; ?>
   </div>
   <a href="product_details.php?id=<?= (int) $product['product_id'] ?>" class="product-card-body">
     <h3><?= e($product['product_name']) ?></h3>

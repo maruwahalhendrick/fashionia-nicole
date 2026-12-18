@@ -212,3 +212,39 @@ function get_product_gallery($conn, int $productId, string $mainImage = ''): arr
     mysqli_stmt_close($stmt);
     return $images;
 }
+
+/**
+ * Map of color_name => ordered gallery image filenames for a product.
+ *
+ * @return array<string, string[]>
+ */
+function get_product_color_images($conn, int $productId): array
+{
+    $map = [];
+    $stmt = mysqli_prepare(
+        $conn,
+        'SELECT color_name, image_name
+         FROM product_color_images
+         WHERE product_id = ?
+         ORDER BY sort_order ASC, color_image_id ASC'
+    );
+    if (!$stmt) {
+        return $map;
+    }
+    mysqli_stmt_bind_param($stmt, 'i', $productId);
+    mysqli_stmt_execute($stmt);
+    $res = mysqli_stmt_get_result($stmt);
+    while ($res && ($row = mysqli_fetch_assoc($res))) {
+        $color = (string) ($row['color_name'] ?? '');
+        $img = (string) ($row['image_name'] ?? '');
+        if ($color === '' || $img === '') {
+            continue;
+        }
+        $map[$color] = $map[$color] ?? [];
+        if (!in_array($img, $map[$color], true)) {
+            $map[$color][] = $img;
+        }
+    }
+    mysqli_stmt_close($stmt);
+    return $map;
+}
