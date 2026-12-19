@@ -57,7 +57,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $search = trim((string) ($_GET['search'] ?? ''));
 $sql = 'SELECT o.order_id, o.order_number, o.total_amount, o.order_status, o.created_at,
-               u.full_name, a.recipient_name, a.phone, a.full_address, a.city
+               o.courier, o.tracking_number, o.shipping_method,
+               u.full_name, u.email, a.recipient_name, a.phone, a.full_address, a.city
         FROM orders o
         JOIN users u ON o.user_id = u.user_id
         LEFT JOIN addresses a ON o.address_id = a.address_id
@@ -65,13 +66,12 @@ $sql = 'SELECT o.order_id, o.order_number, o.total_amount, o.order_status, o.cre
 $types = '';
 $params = [];
 if ($search !== '') {
-    $sql .= ' AND (o.order_number LIKE ? OR a.recipient_name LIKE ? OR a.city LIKE ? OR u.full_name LIKE ?)';
-    $types .= 'ssss';
+    $sql .= ' AND (o.order_number LIKE ? OR a.recipient_name LIKE ? OR a.city LIKE ? OR a.phone LIKE ? OR u.full_name LIKE ? OR u.email LIKE ? OR o.courier LIKE ? OR o.tracking_number LIKE ? OR EXISTS (SELECT 1 FROM order_items oi WHERE oi.order_id = o.order_id AND oi.product_name LIKE ?))';
+    $types .= 'sssssssss';
     $like = '%' . $search . '%';
-    $params[] = $like;
-    $params[] = $like;
-    $params[] = $like;
-    $params[] = $like;
+    for ($i = 0; $i < 9; $i++) {
+        $params[] = $like;
+    }
 }
 $sql .= ' ORDER BY o.created_at DESC, o.order_id DESC';
 
@@ -86,6 +86,18 @@ while ($res && ($row = mysqli_fetch_assoc($res))) {
     $deliveries[] = $row;
 }
 mysqli_stmt_close($stmt);
+
+$deliveryItemsByOrder = [];
+if ($deliveries !== []) {
+    $diRes = mysqli_query($conn, 'SELECT order_id, product_name FROM order_items ORDER BY order_item_id ASC');
+    while ($diRes && ($diRow = mysqli_fetch_assoc($diRes))) {
+        $deliveryItemsByOrder[(int) $diRow['order_id']][] = (string) $diRow['product_name'];
+    }
+    foreach ($deliveries as &$dRow) {
+        $dRow['item_names'] = $deliveryItemsByOrder[(int) $dRow['order_id']] ?? [];
+    }
+    unset($dRow);
+}
 
 return [
     'deliveries' => $deliveries,

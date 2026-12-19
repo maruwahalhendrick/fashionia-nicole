@@ -174,12 +174,12 @@ if ($paymentFilter !== '' && in_array($paymentFilter, $allowedPaymentStatuses, t
     $params[] = $paymentFilter;
 }
 if ($search !== '') {
-    $sql .= ' AND (o.order_number LIKE ? OR u.full_name LIKE ? OR u.email LIKE ?)';
-    $types .= 'sss';
+    $sql .= ' AND (o.order_number LIKE ? OR u.full_name LIKE ? OR u.email LIKE ? OR a.recipient_name LIKE ? OR a.phone LIKE ? OR o.courier LIKE ? OR o.tracking_number LIKE ? OR EXISTS (SELECT 1 FROM order_items oi WHERE oi.order_id = o.order_id AND oi.product_name LIKE ?))';
+    $types .= 'ssssssss';
     $like = '%' . $search . '%';
-    $params[] = $like;
-    $params[] = $like;
-    $params[] = $like;
+    for ($i = 0; $i < 8; $i++) {
+        $params[] = $like;
+    }
 }
 $sql .= ' ORDER BY o.created_at DESC, o.order_id DESC';
 

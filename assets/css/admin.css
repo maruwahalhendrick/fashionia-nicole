@@ -229,3 +229,20 @@ tbody tr.row-editing td:first-child { box-shadow:inset 3px 0 0 var(--brand-prima
   .chart-card { break-inside:avoid; }
   .trend-svg { min-width:0; }
 }
+
+/* Admin v16 orders & logistics live search UX */
+.quick-status-pills { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }
+.status-pill-btn { display:inline-flex; align-items:center; gap:6px; padding:5px 11px; border:1px solid #e4d9de; border-radius:999px; background:#fff; color:#45343c; font-size:12px; font-weight:700; cursor:pointer; transition:all .15s; }
+.status-pill-btn:hover { border-color:var(--brand-primary); background:#fbf5f7; }
+.status-pill-btn.active { border-color:var(--brand-primary); background:var(--brand-primary); color:#fff; }
+.status-pill-count { display:inline-block; padding:1px 6px; border-radius:999px; background:#f2e7ec; color:#45343c; font-size:11px; font-weight:800; }
+.status-pill-btn.active .status-pill-count { background:#ffffff30; color:#fff; }
+.live-search-wrap { position:relative; display:flex; align-items:center; }
+.live-search-wrap input { padding-right:32px; }
+.live-search-clear { position:absolute; right:8px; width:22px; height:22px; border:0; border-radius:50%; background:#efe6ea; color:#45343c; font-size:14px; line-height:22px; text-align:center; cursor:pointer; padding:0; }
+.live-search-clear[hidden] { display:none; }
+.live-search-clear:hover { background:#e2d1d8; }
+.proof-indicator { display:inline-flex; align-items:center; gap:4px; margin-top:5px; font-size:11px; font-weight:700; color:#1f6f4a; text-decoration:none; }
+.proof-indicator:hover { text-decoration:underline; }
+.order-details-panel { position:static; width:min(420px,100%); margin-top:8px; box-shadow:0 6px 20px #29151e14; }
+.live-empty-row td { padding:28px 16px; text-align:center; color:var(--text-muted); }

@@ -2,6 +2,13 @@
 
 All notable system updates for the Fashionia thesis project are documented in this file.
 
+## [v16] 2026-12-19
+- Added live search and quick status filter pills to the admin orders list, including support for searching recipient, phone, courier, tracking number, and product names.
+- Added live search, status filter, and courier/tracking columns to the admin delivery list.
+- Added payment proof link indicator in admin orders.
+- Fixed empty admin product cost price to default to 0 instead of failing validation.
+- Added responsive styles for the new admin live-search controls.
+
 ## [v15] 2026-12-18
 - Added automatic thousand-separator formatting (for example `21.000`) to admin product price, cost price, and variant price inputs, with server-side parsing for formatted values.
 - Reworked the admin product add/edit form into sectioned cards with inline field validation, minimum-margin price hints, and draft-preserving form state.

@@ -295,8 +295,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $desc = trim((string) ($_POST['description'] ?? ''));
         $basePrice = $parseMoneyInput($_POST['price'] ?? null);
         $basePrice = $basePrice ?? -1.0;
-        $costPrice = $parseMoneyInput($_POST['cost_price'] ?? '0');
-        $costPrice = $costPrice ?? -1.0;
+        $rawCostInput = trim((string) ($_POST['cost_price'] ?? ''));
+        $costPrice = $rawCostInput === '' ? 0.0 : ($parseMoneyInput($rawCostInput) ?? -1.0);
         $sizePrices = $parseSizePrices($_POST, max(0.0, $basePrice));
         $sizeStocks = $parseSizeStocks($_POST, array_keys($sizePrices), []);
         $colors = $parseColors((string) ($_POST['colors'] ?? ''));
@@ -409,8 +409,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $desc = trim((string) ($_POST['description'] ?? ''));
         $basePrice = $parseMoneyInput($_POST['price'] ?? null);
         $basePrice = $basePrice ?? -1.0;
-        $costPrice = $parseMoneyInput($_POST['cost_price'] ?? '0');
-        $costPrice = $costPrice ?? -1.0;
+        $rawCostInput = trim((string) ($_POST['cost_price'] ?? ''));
+        $costPrice = $rawCostInput === '' ? 0.0 : ($parseMoneyInput($rawCostInput) ?? -1.0);
         $existingVariants = $productId > 0 ? get_product_variants($conn, $productId) : [];
         $existingSizeLabels = array_keys($existingVariants);
         $existingSizeStocks = array_map(static fn (array $v): int => (int) $v['stock'], $existingVariants);
