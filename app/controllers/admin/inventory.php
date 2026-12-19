@@ -41,6 +41,19 @@ while ($res && ($row = mysqli_fetch_assoc($res))) {
 }
 mysqli_stmt_close($stmt);
 
+$variantsByProduct = [];
+$vRes = mysqli_query($conn, 'SELECT product_id, size, stock FROM product_variants ORDER BY variant_id ASC');
+while ($vRes && ($vRow = mysqli_fetch_assoc($vRes))) {
+    $variantsByProduct[(int) $vRow['product_id']][] = [
+        'size' => (string) $vRow['size'],
+        'stock' => (int) $vRow['stock'],
+    ];
+}
+foreach ($products as &$prodRow) {
+    $prodRow['variant_list'] = $variantsByProduct[(int) $prodRow['product_id']] ?? [];
+}
+unset($prodRow);
+
 $lowRow = mysqli_fetch_assoc(mysqli_query($conn, 'SELECT COUNT(*) AS total FROM products WHERE stock > 0 AND stock <= 5')) ?: [];
 $outRow = mysqli_fetch_assoc(mysqli_query($conn, 'SELECT COUNT(*) AS total FROM products WHERE stock = 0')) ?: [];
 $allRow = mysqli_fetch_assoc(mysqli_query($conn, 'SELECT COUNT(*) AS total FROM products')) ?: [];

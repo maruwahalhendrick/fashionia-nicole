@@ -2,6 +2,11 @@
 
 All notable system updates for the Fashionia thesis project are documented in this file.
 
+## [v17] 2026-12-19
+- Added inline validation, draft-preserving form state, and thousand-separator input parsing to admin marketing promotions and vouchers.
+- Added live search, stock filter buttons, and per-variant stock pills to admin inventory.
+- Added responsive styles for the new marketing and inventory controls.
+
 ## [v16] 2026-12-19
 - Added live search and quick status filter pills to the admin orders list, including support for searching recipient, phone, courier, tracking number, and product names.
 - Added live search, status filter, and courier/tracking columns to the admin delivery list.

@@ -246,3 +246,9 @@ tbody tr.row-editing td:first-child { box-shadow:inset 3px 0 0 var(--brand-prima
 .proof-indicator:hover { text-decoration:underline; }
 .order-details-panel { position:static; width:min(420px,100%); margin-top:8px; box-shadow:0 6px 20px #29151e14; }
 .live-empty-row td { padding:28px 16px; text-align:center; color:var(--text-muted); }
+
+/* Admin v17 marketing & inventory UX */
+.variant-stock-pills { display:flex; flex-wrap:wrap; gap:5px; margin-top:4px; }
+.variant-stock-pill { display:inline-flex; align-items:center; gap:4px; padding:2px 7px; border-radius:6px; border:1px solid #e7dce1; background:#fbf8f9; font-size:11px; font-weight:700; color:#45343c; }
+.variant-stock-pill.is-low { border-color:#f0d49a; background:var(--status-amber-bg); color:var(--status-amber-text); }
+.variant-stock-pill.is-out { border-color:#f0c2c9; background:var(--status-red-bg); color:var(--status-red-text); }
