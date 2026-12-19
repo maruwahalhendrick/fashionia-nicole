@@ -367,7 +367,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $saveProductFormState($formKey, $_POST, $formErrors);
                 set_flash('error', (string) $upload['error']);
             } else {
-                $image = (string) ($upload['filename'] ?? '');
+                $image = ($upload['filename'] !== null && $upload['filename'] !== '') ? (string) $upload['filename'] : 'placeholder-product.svg';
                 $stmt = mysqli_prepare(
                     $conn,
                     'INSERT INTO products (category_id, product_name, description, price, cost_price, stock, image)
@@ -502,7 +502,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     header('Location: ' . $editRedirect);
                     exit();
                 } else {
-                    $image = $upload['filename'] !== null ? (string) $upload['filename'] : (string) ($curProd['image'] ?? '');
+                    $existingImg = trim((string) ($curProd['image'] ?? ''));
+                    $image = $upload['filename'] !== null ? (string) $upload['filename'] : ($existingImg !== '' ? $existingImg : 'placeholder-product.svg');
                     $stmt = mysqli_prepare(
                         $conn,
                         'UPDATE products

@@ -50,17 +50,21 @@ ob_start();
         </tr>
       </thead>
       <tbody>
-        <?php foreach (($data['rows'] ?? []) as $row): ?>
-          <tr>
-            <td><?= e($row['created_at']) ?></td>
-            <td><?= e($row['order_number']) ?></td>
-            <td><?= e($row['customer_name']) ?></td>
-            <td><span class="badge badge-<?= strtolower(e($row['payment_status'])) ?>"><?= e(status_label((string) $row['payment_status'])) ?></span></td>
-            <td><?= format_rupiah($row['revenue']) ?></td>
-            <td><?= format_rupiah($row['cogs']) ?></td>
-            <td><strong><?= format_rupiah($row['profit']) ?></strong></td>
-          </tr>
-        <?php endforeach; ?>
+        <?php if (empty($data['rows'])): ?>
+          <tr><td colspan="7" style="text-align:center;padding:24px;color:var(--text-muted);"><?= e(t('admin.orders.empty')) ?></td></tr>
+        <?php else: ?>
+          <?php foreach (($data['rows'] ?? []) as $row): ?>
+            <tr>
+              <td><?= e($row['created_at']) ?></td>
+              <td><?= e($row['order_number']) ?></td>
+              <td><?= e($row['customer_name']) ?></td>
+              <td><span class="badge badge-<?= strtolower(e($row['payment_status'])) ?>"><?= e(status_label((string) $row['payment_status'])) ?></span></td>
+              <td><?= format_rupiah($row['revenue']) ?></td>
+              <td><?= format_rupiah($row['cogs']) ?></td>
+              <td><strong><?= format_rupiah($row['profit']) ?></strong></td>
+            </tr>
+          <?php endforeach; ?>
+        <?php endif; ?>
       </tbody>
     </table>
   </div>

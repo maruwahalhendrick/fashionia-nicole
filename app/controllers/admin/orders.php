@@ -169,7 +169,7 @@ if ($statusFilter !== '' && in_array($statusFilter, $allowedOrderStatuses, true)
     $params[] = $statusFilter;
 }
 if ($paymentFilter !== '' && in_array($paymentFilter, $allowedPaymentStatuses, true)) {
-    $sql .= ' AND p.payment_status = ?';
+    $sql .= " AND COALESCE(p.payment_status, 'Pending') = ?";
     $types .= 's';
     $params[] = $paymentFilter;
 }

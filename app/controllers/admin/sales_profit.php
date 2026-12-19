@@ -16,7 +16,7 @@ if ($endDate !== '' && !$isValidDate($endDate)) {
 
 $sql = "SELECT o.order_id, o.order_number, o.voucher_code, o.discount_amount, o.total_amount, o.order_status, o.created_at,
                u.full_name AS customer_name,
-               COALESCE(p.payment_status, 'Pending') AS payment_status,
+               MAX(COALESCE(p.payment_status, 'Pending')) AS payment_status,
                COALESCE(SUM(
                    (CASE WHEN oi.cost_price > 0 THEN oi.cost_price ELSE COALESCE(pr.cost_price, 0) END) * oi.quantity
                ), 0) AS cogs
@@ -43,7 +43,7 @@ if ($endDate !== '') {
     $types .= 's';
     $params[] = $endDate;
 }
-$sql .= ' GROUP BY o.order_id ORDER BY o.created_at DESC, o.order_id DESC';
+$sql .= ' GROUP BY o.order_id, o.order_number, o.voucher_code, o.discount_amount, o.total_amount, o.order_status, o.created_at, u.full_name ORDER BY o.created_at DESC, o.order_id DESC';
 
 $rows = [];
 $totalRevenue = 0.0;

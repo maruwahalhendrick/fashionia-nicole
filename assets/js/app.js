@@ -72,15 +72,20 @@ document.addEventListener('DOMContentLoaded', () => {
       stockDisplay.appendChild(strong);
     }
   };
+  const addCartButtons = [...document.querySelectorAll('#add_to_cart_form button[type="submit"], button[form="add_to_cart_form"][type="submit"]')];
   const refreshVariantStock = (input) => {
     const stock = Number(input.dataset.stock || 0);
     renderStockDisplay(stock);
     if (qtyInput) {
-      qtyInput.max = String(stock);
-      if (Number(qtyInput.value) > stock) {
-        qtyInput.value = String(Math.max(1, stock));
+      qtyInput.disabled = stock <= 0;
+      qtyInput.max = String(Math.max(1, stock));
+      if (stock > 0 && Number(qtyInput.value) > stock) {
+        qtyInput.value = String(stock);
+      } else if (stock > 0 && Number(qtyInput.value) < 1) {
+        qtyInput.value = '1';
       }
     }
+    addCartButtons.forEach((btn) => { btn.disabled = stock <= 0; });
   };
   if (sizeInputs.length && (priceFinal || stockDisplay)) {
     const formatRupiah = (value) => 'Rp ' + Math.round(value).toLocaleString('id-ID');
@@ -552,23 +557,52 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 });
 
-/* Checkout shipping estimate */
+/* Checkout shipping + live voucher estimate */
 document.addEventListener('DOMContentLoaded', () => {
   const form = document.querySelector('[data-checkout-form]');
   if (!form) return;
   const subtotal = Number(form.dataset.subtotal || 0);
   const shippingDisplay = document.querySelector('[data-shipping-display]');
+  const discountRow = document.querySelector('[data-voucher-discount-row]');
+  const discountLabel = document.querySelector('[data-voucher-discount-label]');
+  const discountDisplay = document.querySelector('[data-voucher-discount-display]');
   const totalDisplay = document.querySelector('[data-total-display]');
   const submit = form.querySelector('[data-checkout-submit]');
+  const voucherInput = form.querySelector('#voucher_code');
+  const voucherCards = [...form.querySelectorAll('[data-voucher-code]')];
   const formatRupiah = (value) => 'Rp ' + Math.round(value).toLocaleString('id-ID');
+
+  const computeVoucherDiscount = () => {
+    if (!voucherInput) return { code: '', amount: 0 };
+    const code = voucherInput.value.trim().toUpperCase();
+    if (!code) return { code: '', amount: 0 };
+    const match = voucherCards.find((card) => (card.dataset.voucherCode || '').toUpperCase() === code);
+    if (!match) return { code: '', amount: 0 };
+    const minPurchase = Number(match.dataset.minPurchase || 0);
+    if (subtotal < minPurchase) return { code: '', amount: 0 };
+    const type = match.dataset.discountType || 'fixed';
+    const val = Number(match.dataset.discountValue || 0);
+    const raw = type === 'percentage' ? Math.round(subtotal * (val / 100)) : val;
+    return { code, amount: Math.max(0, Math.min(subtotal, raw)) };
+  };
+
   const refresh = () => {
     const checked = form.querySelector('input[name="shipping_method"]:checked');
     const cost = Number(checked?.dataset.shippingCost || 0);
+    const voucher = computeVoucherDiscount();
+    const grandTotal = Math.max(0, subtotal - voucher.amount + cost);
+    if (discountRow) {
+      discountRow.hidden = voucher.amount <= 0;
+      if (discountLabel && voucher.code) discountLabel.textContent = 'Voucher (' + voucher.code + ')';
+      if (discountDisplay) discountDisplay.textContent = '-' + formatRupiah(voucher.amount);
+    }
     if (shippingDisplay) shippingDisplay.textContent = formatRupiah(cost);
-    if (totalDisplay) totalDisplay.textContent = formatRupiah(subtotal + cost);
-    if (submit) submit.textContent = submit.textContent.replace(/Rp\s?[\d.]+/, formatRupiah(subtotal + cost));
+    if (totalDisplay) totalDisplay.textContent = formatRupiah(grandTotal);
+    if (submit) submit.textContent = submit.textContent.replace(/Rp\s?[\d.]+/, formatRupiah(grandTotal));
   };
   form.querySelectorAll('input[name="shipping_method"]').forEach((input) => input.addEventListener('change', refresh));
+  voucherInput?.addEventListener('input', refresh);
+  voucherCards.forEach((card) => card.addEventListener('click', () => setTimeout(refresh, 0)));
   refresh();
 });
 

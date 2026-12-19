@@ -1,7 +1,7 @@
 <?php
 $pageTitle = t('admin.nav.delivery');
 $activeMenu = 'delivery';
-$searchAction = 'logistics.php';
+$searchAction = '';
 $searchPlaceholder = t('admin.delivery.search_placeholder');
 $deliveries = $data['deliveries'] ?? [];
 $searchVal = (string) ($data['filters']['search'] ?? '');
@@ -18,7 +18,7 @@ ob_start();
       <div class="live-search-wrap">
         <input id="delivery-live-search" type="search" name="search" value="<?= e($searchVal) ?>"
                placeholder="<?= e($isId ? 'Ketik kode pesanan, nama user/penerima, kota, barang, atau resi...' : 'Type order code, customer, recipient, city, item, or tracking...') ?>"
-               autocomplete="off" style="min-width:260px;">
+               autocomplete="off">
         <button type="button" class="live-search-clear" id="delivery-search-clear" aria-label="<?= e($isId ? 'Bersihkan pencarian' : 'Clear search') ?>" hidden>&times;</button>
       </div>
       <select id="delivery-status-filter" aria-label="<?= e(t('admin.delivery.col_status')) ?>">

@@ -23,7 +23,7 @@ if ($search !== '') {
     $params[] = $like;
     $params[] = $like;
 }
-$sql .= ' GROUP BY u.user_id ORDER BY u.created_at DESC, u.user_id DESC';
+$sql .= ' GROUP BY u.user_id, u.full_name, u.email, u.phone, u.created_at ORDER BY u.created_at DESC, u.user_id DESC';
 
 $customers = [];
 $stmt = mysqli_prepare($conn, $sql);

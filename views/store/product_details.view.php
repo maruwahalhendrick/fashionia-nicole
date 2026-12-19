@@ -70,18 +70,21 @@ $shareMessage = $product ? t('catalog.share_query', [
         $galleryImages = ($firstColor !== '' && !empty($colorImages[$firstColor]))
             ? $colorImages[$firstColor]
             : $fallbackGallery;
+        if ($galleryImages === []) {
+            $galleryImages = ['placeholder-product.svg'];
+        }
         $hasMultipleGallery = count($galleryImages) > 1;
       ?>
       <?php if ($galleryImages !== []): ?>
         <div class="product-gallery-stage">
-          <img class="product-gallery-main" data-gallery-main data-lightbox-open src="img/<?= e($galleryImages[0]) ?>" alt="<?= e($product['product_name']) ?>" title="<?= e(t('catalog.zoom_hint')) ?>">
+          <img class="product-gallery-main" data-gallery-main data-lightbox-open src="<?= e(product_image_url($galleryImages[0], false)) ?>" alt="<?= e($product['product_name']) ?>" title="<?= e(t('catalog.zoom_hint')) ?>">
           <button type="button" class="product-gallery-nav product-gallery-prev" data-gallery-prev aria-label="<?= e(t('catalog.gallery_prev')) ?>"<?= $hasMultipleGallery ? '' : ' hidden' ?>>&#8249;</button>
           <button type="button" class="product-gallery-nav product-gallery-next" data-gallery-next aria-label="<?= e(t('catalog.gallery_next')) ?>"<?= $hasMultipleGallery ? '' : ' hidden' ?>>&#8250;</button>
         </div>
         <div class="product-gallery-thumbs" data-gallery-thumbs<?= $hasMultipleGallery ? '' : ' hidden' ?>>
           <?php foreach ($galleryImages as $index => $galleryImage): ?>
-            <button type="button" class="product-gallery-thumb<?= $index === 0 ? ' active' : '' ?>" data-gallery-thumb="img/<?= e($galleryImage) ?>" data-gallery-index="<?= (int) $index ?>" aria-label="<?= e($product['product_name']) ?> <?= (int) ($index + 1) ?>">
-              <img src="img/<?= e($galleryImage) ?>" alt="<?= e($product['product_name']) ?> <?= (int) ($index + 1) ?>">
+            <button type="button" class="product-gallery-thumb<?= $index === 0 ? ' active' : '' ?>" data-gallery-thumb="<?= e(product_image_url($galleryImage, false)) ?>" data-gallery-index="<?= (int) $index ?>" aria-label="<?= e($product['product_name']) ?> <?= (int) ($index + 1) ?>">
+              <img src="<?= e(product_image_url($galleryImage, false)) ?>" alt="<?= e($product['product_name']) ?> <?= (int) ($index + 1) ?>">
             </button>
           <?php endforeach; ?>
         </div>
@@ -334,7 +337,7 @@ $shareMessage = $product ? t('catalog.share_query', [
   <dialog class="lightbox-dialog" data-lightbox-dialog aria-label="<?= e($product['product_name']) ?>">
     <button type="button" class="lightbox-close" data-lightbox-close aria-label="<?= e(t('catalog.size_guide_close')) ?>">×</button>
     <button type="button" class="lightbox-nav lightbox-prev" data-lightbox-prev aria-label="<?= e(t('catalog.gallery_prev')) ?>">&#8249;</button>
-    <img class="lightbox-img" data-lightbox-img src="img/<?= e($galleryImages[0] ?? '') ?>" alt="<?= e($product['product_name']) ?>">
+    <img class="lightbox-img" data-lightbox-img src="<?= e(product_image_url($galleryImages[0] ?? '', false)) ?>" alt="<?= e($product['product_name']) ?>">
     <button type="button" class="lightbox-nav lightbox-next" data-lightbox-next aria-label="<?= e(t('catalog.gallery_next')) ?>">&#8250;</button>
   </dialog>
 

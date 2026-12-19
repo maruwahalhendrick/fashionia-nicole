@@ -1,7 +1,7 @@
 <?php
 $pageTitle = t('admin.nav.inventory');
 $activeMenu = 'inventory';
-$searchAction = 'inventory.php';
+$searchAction = '';
 $searchPlaceholder = t('admin.products.name') . '...';
 $summary = $data['summary'] ?? [];
 $currentFilter = (string) ($data['filters']['filter'] ?? 'all');
@@ -23,11 +23,11 @@ ob_start();
       <a class="btn <?= $currentFilter === 'low' ? '' : 'btn-secondary' ?>" href="inventory.php?filter=low"><?= e(t('admin.inventory.filter_low')) ?> (<?= (int) ($summary['low_stock'] ?? 0) ?>)</a>
       <a class="btn <?= $currentFilter === 'out' ? '' : 'btn-secondary' ?>" href="inventory.php?filter=out"><?= e(t('admin.inventory.filter_out')) ?> (<?= (int) ($summary['out_of_stock'] ?? 0) ?>)</a>
     </div>
-    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+    <div class="list-filter-form">
       <div class="live-search-wrap">
         <input id="inventory-live-search" type="search" value="<?= e($searchVal) ?>"
                placeholder="<?= e($isId ? 'Cari nama produk, kategori, atau ukuran...' : 'Search product, category, or size...') ?>"
-               autocomplete="off" style="min-width:230px;">
+               autocomplete="off">
         <button type="button" class="live-search-clear" id="inventory-search-clear" aria-label="<?= e($isId ? 'Bersihkan pencarian' : 'Clear search') ?>" hidden>&times;</button>
       </div>
       <span class="record-count" id="inventory-live-count"><?= count($products) ?> <?= e($isId ? 'produk' : 'products') ?></span>

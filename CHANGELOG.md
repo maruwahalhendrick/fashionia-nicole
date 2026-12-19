@@ -2,6 +2,12 @@
 
 All notable system updates for the Fashionia thesis project are documented in this file.
 
+## [v22] 2026-12-19
+- Applied the full audit and UX patch: strict-mode-safe SQL queries (explicit GROUP BY columns, payment status filter, review ordering), variant stock availability in cart, and wishlist state on the storefront.
+- Added fallback placeholder image handling for products without an image (`img/placeholder-product.svg`).
+- Added live search toolbars to admin customers, products, inventory, and logistics, plus quick status filters and review moderation improvements.
+- Added live voucher discount and shipping total estimate at checkout, improved product quantity limits for out-of-stock variants, and mobile responsive polish for admin pages.
+
 ## [v17] 2026-12-19
 - Added inline validation, draft-preserving form state, and thousand-separator input parsing to admin marketing promotions and vouchers.
 - Added live search, stock filter buttons, and per-variant stock pills to admin inventory.

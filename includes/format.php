@@ -27,6 +27,15 @@ function format_number_input(float|int|string|null $value): string {
     return $digits === null || $digits === '' ? '' : number_format((int) $digits, 0, ',', '.');
 }
 
+function product_image_url(?string $image, bool $fromAdmin = false): string {
+    $fallback = 'placeholder-product.svg';
+    $clean = basename(trim((string) ($image ?? '')));
+    if ($clean === '' || (defined('APP_ROOT') && !is_file(APP_ROOT . '/img/' . $clean))) {
+        $clean = $fallback;
+    }
+    return asset_url('img/' . $clean, $fromAdmin);
+}
+
 function asset_url(string $path, bool $fromAdmin = false): string {
     $prefix = $fromAdmin ? '../' : '';
     return $prefix . ltrim($path, '/');

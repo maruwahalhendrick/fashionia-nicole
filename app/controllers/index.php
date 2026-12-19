@@ -191,6 +191,7 @@ return [
         'colors' => $colorOptions,
     ],
     'cart_count' => get_cart_count($conn, $user ? (int) $user['user_id'] : null),
+    'wishlist_ids' => ($user && ($user['role'] ?? '') !== 'admin') ? get_user_wishlist_ids($conn, (int) $user['user_id']) : [],
     'filters' => [
         'category' => $categoryId,
         'search' => $search,

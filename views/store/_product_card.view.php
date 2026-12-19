@@ -12,9 +12,7 @@ $isWishlisted = $canWishlist && in_array((int) $product['product_id'], $cardWish
   <div class="product-media-wrap">
     <a href="product_details.php?id=<?= (int) $product['product_id'] ?>" class="product-media-link">
       <div class="product-media">
-        <?php if (!empty($product['image'])): ?>
-          <img src="img/<?= e($product['image']) ?>" alt="<?= e($product['product_name']) ?>" loading="lazy">
-        <?php endif; ?>
+        <img src="<?= e(product_image_url($product['image'] ?? '', false)) ?>" alt="<?= e($product['product_name']) ?>" loading="lazy">
         <?php if ($isOut): ?>
           <span class="product-flag badge-out"><?= e(t('catalog.out_of_stock')) ?></span>
         <?php elseif ($isOnSale): ?>

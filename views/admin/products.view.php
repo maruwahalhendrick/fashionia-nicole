@@ -1,7 +1,7 @@
 <?php
 $pageTitle = t('admin.nav.products');
 $activeMenu = 'products';
-$searchAction = 'products.php';
+$searchAction = '';
 $searchPlaceholder = t('admin.products.name') . '...';
 $editing = $data['editing_product'] ?? null;
 $formKey = (string) ($data['form_key'] ?? ($editing ? 'edit:' . (int) $editing['product_id'] : 'create'));
@@ -230,7 +230,7 @@ ob_start();
           <input id="field-image" type="file" name="image" accept="image/jpeg,image/png,image/webp" data-image-input
                  class="<?= isset($formErrors['image']) ? 'input-invalid' : '' ?>">
           <small class="field-feedback <?= isset($formErrors['image']) ? 'is-error' : '' ?>" data-feedback="image"><?= e((string) ($formErrors['image'] ?? '')) ?></small>
-          <img class="image-preview" data-image-preview src="<?= !empty($editing['image']) ? '../img/' . e($editing['image']) : '' ?>" alt="<?= e(t('admin.products.preview_alt')) ?>" <?= empty($editing['image']) ? 'hidden' : '' ?>>
+          <img class="image-preview" data-image-preview src="<?= e(product_image_url($editing['image'] ?? '', true)) ?>" alt="<?= e(t('admin.products.preview_alt')) ?>">
         </div>
 
         <div class="media-box">
@@ -308,11 +308,14 @@ ob_start();
   <div class="list-toolbar">
     <div>
       <h3 style="margin:0;"><?= e(t('admin.products.list')) ?></h3>
-      <span class="record-count"><?= count($productsList) ?> <?= e($isId ? 'produk ditampilkan' : 'products shown') ?></span>
+      <span class="record-count" id="products-live-count"><?= count($productsList) ?> <?= e($isId ? 'produk ditampilkan' : 'products shown') ?></span>
     </div>
     <form method="GET" action="products.php" class="list-filter-form">
-      <input type="search" name="search" value="<?= e((string) ($filters['search'] ?? '')) ?>" placeholder="<?= e($searchPlaceholder) ?>">
-      <select name="category" aria-label="<?= e(t('common.category')) ?>">
+      <div class="live-search-wrap">
+        <input id="products-live-search" type="search" name="search" value="<?= e((string) ($filters['search'] ?? '')) ?>" placeholder="<?= e($isId ? 'Cari nama produk atau kategori...' : 'Search product name or category...') ?>" autocomplete="off">
+        <button type="button" class="live-search-clear" id="products-search-clear" aria-label="<?= e($isId ? 'Bersihkan pencarian' : 'Clear search') ?>" hidden>&times;</button>
+      </div>
+      <select id="products-live-category" name="category" aria-label="<?= e(t('common.category')) ?>">
         <option value="0"><?= e($isId ? 'Semua Kategori' : 'All Categories') ?></option>
         <?php foreach (($data['categories'] ?? []) as $cat): ?>
           <option value="<?= (int) $cat['category_id'] ?>" <?= (int) ($filters['category'] ?? 0) === (int) $cat['category_id'] ? 'selected' : '' ?>>
@@ -345,13 +348,16 @@ ob_start();
             $rowStock = (int) $prod['stock'];
             $stockBadgeClass = $rowStock <= 0 ? 'badge-out' : ($rowStock <= 5 ? 'badge-low' : 'badge-ok');
           ?>
-          <tr class="<?= $isRowEditing ? 'row-editing' : '' ?>">
+          <?php
+            $pCatName = $prod['category_name'] ? category_label((string) $prod['category_name']) : '';
+            $pSearchBlob = strtolower(trim((string) $prod['product_name'] . ' ' . $pCatName . ' ' . (string) $prod['price'] . ' #' . (int) $prod['product_id']));
+          ?>
+          <tr class="<?= $isRowEditing ? 'row-editing' : '' ?>"
+              data-product-row
+              data-search="<?= e($pSearchBlob) ?>"
+              data-category-id="<?= (int) ($prod['category_id'] ?? 0) ?>">
             <td>
-              <?php if (!empty($prod['image'])): ?>
-                <img class="admin-thumb" src="../img/<?= e($prod['image']) ?>" alt="<?= e($prod['product_name']) ?>">
-              <?php else: ?>
-                <span class="admin-thumb admin-thumb-empty">—</span>
-              <?php endif; ?>
+              <img class="admin-thumb" src="<?= e(product_image_url($prod['image'] ?? '', true)) ?>" alt="<?= e($prod['product_name']) ?>">
             </td>
             <td>
               <strong><?= e($prod['product_name']) ?></strong>
@@ -373,6 +379,9 @@ ob_start();
             </td>
           </tr>
         <?php endforeach; ?>
+        <tr id="products-live-empty" class="live-empty-row" hidden>
+          <td colspan="6"><?= e($isId ? 'Tidak ada produk yang cocok dengan pencarian.' : 'No products match your search.') ?></td>
+        </tr>
       </tbody>
     </table>
   </div>
@@ -442,16 +451,49 @@ ob_start();
 
   // Preserve file inputs across color list edits by caching DOM cards per lowercase color key
   var colorCardCache = {};
+  var removedColorKeys = {};
+  var quickColorChips = Array.prototype.slice.call(form.querySelectorAll('[data-add-color]'));
+
+  var syncQuickChipStates = function (activeColors) {
+    var activeSet = {};
+    activeColors.forEach(function (c) { activeSet[c.toLowerCase()] = true; });
+    quickColorChips.forEach(function (btn) {
+      var c = String(btn.getAttribute('data-add-color') || '').toLowerCase();
+      btn.classList.toggle('is-selected', Boolean(activeSet[c]));
+    });
+  };
+
+  var removeColorVariant = function (colorName) {
+    var key = String(colorName || '').toLowerCase();
+    var savedList = (existingColorImages && existingColorImages[key]) ? existingColorImages[key] : [];
+    if (savedList.length > 0) {
+      var confirmMsg = isId
+        ? 'Hapus varian warna "' + colorName + '" dari produk ini?'
+        : 'Remove color variant "' + colorName + '" from this product?';
+      if (!window.confirm(confirmMsg)) return;
+    }
+    removedColorKeys[key] = true;
+    delete colorCardCache[key];
+    if (colorsInput) {
+      var remaining = parseColors(colorsInput.value).filter(function (c) {
+        return c.toLowerCase() !== key;
+      });
+      colorsInput.value = remaining.join(', ');
+    }
+    renderColorMediaSlots();
+    saveDraft();
+  };
+
   var renderColorMediaSlots = function () {
     if (!colorMediaContainer) return;
     var colors = parseColors(colorsInput ? colorsInput.value : '');
-    // Also surface any color that already has saved images even if removed from text temporarily
     Object.keys(existingColorImages || {}).forEach(function (k) {
       var list = existingColorImages[k] || [];
-      if (list.length > 0 && !colors.some(function (c) { return c.toLowerCase() === k; })) {
+      if (list.length > 0 && !removedColorKeys[k] && !colors.some(function (c) { return c.toLowerCase() === k; })) {
         colors.push(list[0].color);
       }
     });
+    syncQuickChipStates(colors);
 
     if (colors.length === 0) {
       colorMediaContainer.innerHTML = '<div class="color-media-empty">' +
@@ -484,13 +526,25 @@ ob_start();
         title.appendChild(labelText);
 
         var savedList = (existingColorImages && existingColorImages[key]) ? existingColorImages[key] : [];
+        var headRight = document.createElement('div');
+        headRight.className = 'color-media-head-actions';
         var countBadge = document.createElement('span');
         countBadge.className = 'record-count';
         countBadge.textContent = savedList.length > 0
-          ? (savedList.length + (isId ? ' foto tersimpan' : ' saved'))
-          : (isId ? 'Belum ada foto' : 'No photos yet');
+          ? (savedList.length + (isId ? ' foto' : ' saved'))
+          : (isId ? 'Belum ada foto' : 'No photos');
+
+        var removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'color-variant-remove-btn';
+        removeBtn.textContent = isId ? 'Hapus' : 'Remove';
+        removeBtn.title = (isId ? 'Hapus varian warna ' : 'Remove color variant ') + colorName;
+        removeBtn.addEventListener('click', function () { removeColorVariant(colorName); });
+
+        headRight.appendChild(countBadge);
+        headRight.appendChild(removeBtn);
         head.appendChild(title);
-        head.appendChild(countBadge);
+        head.appendChild(headRight);
         card.appendChild(head);
 
         if (savedList.length > 0) {
@@ -554,13 +608,18 @@ ob_start();
     colorMediaContainer.appendChild(grid);
   };
 
-  // Quick color preset chips
-  Array.prototype.slice.call(form.querySelectorAll('[data-add-color]')).forEach(function (btn) {
+  // Quick color preset chips (click to add or toggle off)
+  quickColorChips.forEach(function (btn) {
     btn.addEventListener('click', function () {
       if (!colorsInput) return;
       var colorToAdd = btn.getAttribute('data-add-color') || '';
+      var key = colorToAdd.toLowerCase();
       var current = parseColors(colorsInput.value);
-      if (!current.some(function (c) { return c.toLowerCase() === colorToAdd.toLowerCase(); })) {
+      var exists = current.some(function (c) { return c.toLowerCase() === key; });
+      if (exists) {
+        removeColorVariant(colorToAdd);
+      } else {
+        delete removedColorKeys[key];
         current.push(colorToAdd);
         colorsInput.value = current.join(', ');
         renderColorMediaSlots();
@@ -938,6 +997,44 @@ ob_start();
   } else {
     calcTotalStock();
   }
+
+  // Live search for Product List table
+  var pSearch = document.getElementById('products-live-search');
+  var pClear = document.getElementById('products-search-clear');
+  var pCat = document.getElementById('products-live-category');
+  var pCount = document.getElementById('products-live-count');
+  var pEmpty = document.getElementById('products-live-empty');
+  var pRows = Array.prototype.slice.call(document.querySelectorAll('[data-product-row]'));
+
+  var filterProductRows = function () {
+    var q = pSearch ? String(pSearch.value || '').trim().toLowerCase() : '';
+    var tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+    var catId = pCat ? String(pCat.value || '0') : '0';
+    if (pClear) pClear.hidden = q === '';
+    var visible = 0;
+    pRows.forEach(function (row) {
+      var blob = row.getAttribute('data-search') || '';
+      var rCat = row.getAttribute('data-category-id') || '0';
+      var ok = tokens.every(function (tok) { return blob.indexOf(tok) !== -1; }) && (catId === '0' || rCat === catId);
+      row.hidden = !ok;
+      if (ok) visible++;
+    });
+    if (pEmpty) pEmpty.hidden = visible > 0 || pRows.length === 0;
+    if (pCount && pRows.length > 0) {
+      pCount.textContent = (tokens.length > 0 || catId !== '0')
+        ? (isId ? 'Menampilkan ' + visible + ' dari ' + pRows.length + ' produk' : 'Showing ' + visible + ' of ' + pRows.length + ' products')
+        : (pRows.length + (isId ? ' produk ditampilkan' : ' products shown'));
+    }
+  };
+  if (pSearch) pSearch.addEventListener('input', filterProductRows);
+  if (pCat) pCat.addEventListener('change', filterProductRows);
+  if (pClear) {
+    pClear.addEventListener('click', function () {
+      if (pSearch) { pSearch.value = ''; pSearch.focus(); }
+      filterProductRows();
+    });
+  }
+  filterProductRows();
 })();
 </script>
 <?php

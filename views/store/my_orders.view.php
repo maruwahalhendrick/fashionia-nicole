@@ -37,7 +37,7 @@ $orders = $data['orders'] ?? [];
               </small>
             <?php endif; ?>
           </span>
-          <span style="display:flex;align-items:center;gap:10px;"><?php if (($order['order_status'] ?? '') !== 'Cancelled' && !empty($item['product_id'])): ?><a class="link-btn" href="product_details.php?id=<?= (int) $item['product_id'] ?>#reviews"><?= e(t('reviews.write_cta')) ?></a><?php endif; ?><?= format_rupiah($item['price']) ?></span>
+          <span style="display:flex;align-items:center;gap:10px;"><?php if (($order['order_status'] ?? '') !== 'Cancelled' && !empty($item['product_id'])): ?><a class="link-btn" href="product_details.php?id=<?= (int) $item['product_id'] ?>#reviews"><?= e(t('reviews.write_cta')) ?></a><?php endif; ?><?= format_rupiah((float) $item['price'] * (int) $item['quantity']) ?></span>
         </div>
       <?php endforeach; ?>
 
@@ -57,7 +57,12 @@ $orders = $data['orders'] ?? [];
 
       <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
         <strong class="price"><?= e(t('orders.total')) ?> <?= format_rupiah($order['total_amount']) ?></strong>
-        <a class="btn" href="track_order.php?order=<?= urlencode((string) $order['order_number']) ?>"><?= e(t('orders.track')) ?></a>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <?php if (in_array($order['payment_method'], ['Bank Transfer', 'E-Wallet'], true) && empty($order['proof_image']) && ($order['order_status'] ?? '') !== 'Cancelled'): ?>
+            <a class="btn btn-secondary" href="order_success.php?order=<?= urlencode((string) $order['order_number']) ?>"><?= e(t('order_success.upload_button')) ?></a>
+          <?php endif; ?>
+          <a class="btn" href="track_order.php?order=<?= urlencode((string) $order['order_number']) ?>"><?= e(t('orders.track')) ?></a>
+        </div>
       </div>
     </div>
   <?php endforeach; ?>

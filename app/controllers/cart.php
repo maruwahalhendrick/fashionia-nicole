@@ -6,7 +6,9 @@ $userId = (int) $_SESSION['user_id'];
 $cartId = get_or_create_cart_id($conn, $userId);
 
 $sql = 'SELECT ci.*, p.product_name, p.price, p.image, p.stock,
-               (SELECT pv.price FROM product_variants pv WHERE pv.product_id = ci.product_id AND pv.size = ci.selected_size) AS variant_price
+               (SELECT pv.price FROM product_variants pv WHERE pv.product_id = ci.product_id AND pv.size = ci.selected_size LIMIT 1) AS variant_price,
+               (SELECT pv.stock FROM product_variants pv WHERE pv.product_id = ci.product_id AND pv.size = ci.selected_size LIMIT 1) AS variant_stock,
+               EXISTS(SELECT 1 FROM product_variants pv WHERE pv.product_id = ci.product_id) AS has_variants
         FROM cart_items ci
         JOIN products p ON ci.product_id = p.product_id
         WHERE ci.cart_id = ?
@@ -29,6 +31,8 @@ while ($res && ($row = mysqli_fetch_assoc($res))) {
     $row['price'] = $deal['final'];
     $row['has_discount'] = $deal['promotion'] !== null && $deal['final'] < $basePrice;
     $row['promotion_name'] = $deal['promotion']['promotion_name'] ?? '';
+    $hasVariants = (int) ($row['has_variants'] ?? 0) > 0;
+    $row['available_stock'] = $hasVariants ? (int) ($row['variant_stock'] ?? 0) : (int) $row['stock'];
     $row['image'] = get_product_color_thumbnail($conn, (int) $row['product_id'], (string) ($row['selected_color'] ?? ''), (string) ($row['image'] ?? ''));
     $row['line_total'] = $deal['final'] * $qty;
     $subtotal += $row['line_total'];

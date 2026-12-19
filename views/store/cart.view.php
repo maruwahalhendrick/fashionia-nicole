@@ -40,9 +40,7 @@ $items = $data['items'] ?? [];
               </td>
               <td>
                 <div class="cart-product">
-                  <?php if (!empty($item['image'])): ?>
-                    <img class="cart-thumb" src="img/<?= e($item['image']) ?>" alt="<?= e($item['product_name']) ?>">
-                  <?php endif; ?>
+                  <img class="cart-thumb" src="<?= e(product_image_url($item['image'] ?? '', false)) ?>" alt="<?= e($item['product_name']) ?>">
                   <div>
                     <?= e($item['product_name']) ?>
                     <?php if (!empty($item['selected_size']) || !empty($item['selected_color'])): ?>
@@ -69,7 +67,7 @@ $items = $data['items'] ?? [];
                   <input type="hidden" name="cart_item_id" value="<?= (int) $item['cart_item_id'] ?>">
                   <span class="qty-stepper">
                     <button type="button" class="qty-step" data-qty-step="-1" aria-label="<?= e(t('cart.decrease')) ?>">−</button>
-                    <input type="number" name="quantity" value="<?= (int) $item['quantity'] ?>" min="1" max="<?= (int) $item['stock'] ?>" data-qty-input>
+                    <input type="number" name="quantity" value="<?= (int) $item['quantity'] ?>" min="1" max="<?= max(1, (int) ($item['available_stock'] ?? $item['stock'])) ?>" data-qty-input>
                     <button type="button" class="qty-step" data-qty-step="1" aria-label="<?= e(t('cart.increase')) ?>">+</button>
                   </span>
                   <button type="submit" class="btn btn-secondary"><?= e(t('cart.update')) ?></button>
@@ -93,7 +91,7 @@ $items = $data['items'] ?? [];
         <p class="price" style="font-size:20px;"><?= e(t('cart.total')) ?> <?= format_rupiah($data['subtotal'] ?? 0) ?></p>
         <p class="field-note"><?= e(t('cart.selected_total')) ?> <strong data-cart-selected-total>Rp 0</strong></p>
       </div>
-      <div style="display:flex;gap:10px;">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
         <a class="btn btn-secondary" href="index.php"><?= e(t('cart.continue')) ?></a>
         <button type="submit" form="checkout_form" class="btn" data-cart-checkout><?= e(t('cart.checkout_selected')) ?></button>
       </div>

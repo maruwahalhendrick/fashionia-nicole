@@ -252,3 +252,36 @@ tbody tr.row-editing td:first-child { box-shadow:inset 3px 0 0 var(--brand-prima
 .variant-stock-pill { display:inline-flex; align-items:center; gap:4px; padding:2px 7px; border-radius:6px; border:1px solid #e7dce1; background:#fbf8f9; font-size:11px; font-weight:700; color:#45343c; }
 .variant-stock-pill.is-low { border-color:#f0d49a; background:var(--status-amber-bg); color:var(--status-amber-text); }
 .variant-stock-pill.is-out { border-color:#f0c2c9; background:var(--status-red-bg); color:var(--status-red-text); }
+
+/* Admin v20 color variant remove button & selected quick chip */
+.color-media-head-actions { display:inline-flex; align-items:center; gap:8px; }
+.color-variant-remove-btn { padding:3px 8px; border:1px solid #f0c2c9; border-radius:6px; background:#fff5f6; color:#a43243; font-size:11px; font-weight:700; cursor:pointer; transition:background .15s,border-color .15s; }
+.color-variant-remove-btn:hover { background:#a43243; border-color:#a43243; color:#fff; }
+.color-chip-btn.is-selected { border-color:var(--brand-primary); background:#f8edf1; color:var(--brand-primary-dark); }
+
+/* Admin v21 mobile responsiveness polish */
+.live-search-wrap { flex:1 1 240px; min-width:0; max-width:100%; }
+.live-search-wrap input { width:100%; min-width:0; }
+.color-media-card input[type="file"] { font-size:12px; padding:6px 8px; max-width:100%; }
+@media(max-width:780px) {
+  .list-toolbar { flex-direction:column; align-items:stretch; }
+  .list-filter-form { width:100%; flex-direction:column; align-items:stretch; }
+  .list-filter-form .live-search-wrap,
+  .list-filter-form input,
+  .list-filter-form select { width:100%; min-width:0; max-width:100%; flex:none; }
+  .color-media-grid { grid-template-columns:1fr; }
+  .quick-status-pills { flex-wrap:nowrap; overflow-x:auto; padding-bottom:4px; -webkit-overflow-scrolling:touch; }
+  .status-pill-btn { flex:0 0 auto; white-space:nowrap; }
+  .order-details-panel { width:min(320px,calc(100vw - 48px)); }
+}
+@media(max-width:480px) {
+  .admin-content { padding:12px 10px; }
+  .card { padding:14px; }
+  .product-form-header h3 { font-size:16px; }
+  .action-cell { white-space:normal; }
+  .action-cell .btn { margin-bottom:4px; }
+  .form-action-buttons { width:100%; }
+  .form-action-buttons .btn { flex:1 1 auto; }
+  .variant-head-row { flex-direction:column; align-items:flex-start; }
+  .color-media-head { flex-wrap:wrap; }
+}

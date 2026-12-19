@@ -25,9 +25,7 @@ $fitLabels = [
         <?php foreach ($toReview as $item): ?>
           <div class="review-pending-item">
             <div style="display:flex;align-items:center;gap:12px;">
-              <?php if (!empty($item['image'])): ?>
-                <img class="cart-thumb" src="img/<?= e($item['image']) ?>" alt="<?= e($item['product_name']) ?>">
-              <?php endif; ?>
+              <img class="cart-thumb" src="<?= e(product_image_url($item['image'] ?? '', false)) ?>" alt="<?= e($item['product_name']) ?>">
               <strong><?= e($item['product_name']) ?></strong>
             </div>
             <a class="btn btn-secondary" href="product_details.php?id=<?= (int) $item['product_id'] ?>#reviews"><?= e(t('reviews.write_cta')) ?></a>
@@ -48,9 +46,7 @@ $fitLabels = [
         <article class="card review-card">
           <div class="review-card-head">
             <a href="product_details.php?id=<?= (int) $rev['product_id'] ?>#reviews" class="review-product-link">
-              <?php if (!empty($rev['image'])): ?>
-                <img class="cart-thumb" src="img/<?= e($rev['image']) ?>" alt="<?= e($rev['product_name']) ?>">
-              <?php endif; ?>
+              <img class="cart-thumb" src="<?= e(product_image_url($rev['image'] ?? '', false)) ?>" alt="<?= e($rev['product_name']) ?>">
               <div>
                 <strong><?= e($rev['product_name']) ?></strong>
                 <div class="review-stars" aria-label="<?= (int) $rev['rating'] ?>/5"><?= str_repeat('★', (int) $rev['rating']) . str_repeat('☆', 5 - (int) $rev['rating']) ?></div>

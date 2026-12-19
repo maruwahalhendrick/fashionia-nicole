@@ -101,7 +101,7 @@ if (!isset($shippingOptions[$selectedShipping])) {
         <?php if (!empty($data['active_vouchers'])): ?>
           <div class="voucher-list">
             <?php foreach ($data['active_vouchers'] as $voucher): ?>
-              <button type="button" class="voucher-card" data-voucher-code="<?= e($voucher['voucher_code']) ?>" data-voucher-target="voucher_code">
+              <button type="button" class="voucher-card" data-voucher-code="<?= e($voucher['voucher_code']) ?>" data-voucher-target="voucher_code" data-discount-type="<?= e((string) $voucher['discount_type']) ?>" data-discount-value="<?= e((string) (float) $voucher['discount_value']) ?>" data-min-purchase="<?= e((string) (float) $voucher['minimum_purchase']) ?>">
                 <span class="voucher-card-top">
                   <span class="voucher-card-code"><?= e($voucher['voucher_code']) ?></span>
                   <span class="voucher-card-value">
@@ -132,9 +132,7 @@ if (!isset($shippingOptions[$selectedShipping])) {
       <?php foreach ($items as $item): ?>
         <div class="order-item">
           <span class="order-item-info">
-            <?php if (!empty($item['image'])): ?>
-              <img class="cart-thumb" src="img/<?= e($item['image']) ?>" alt="<?= e($item['product_name']) ?>">
-            <?php endif; ?>
+            <img class="cart-thumb" src="<?= e(product_image_url($item['image'] ?? '', false)) ?>" alt="<?= e($item['product_name']) ?>">
             <span>
               <?= e($item['product_name']) ?> &times; <?= (int) $item['quantity'] ?>
               <?php if (!empty($item['selected_size']) || !empty($item['selected_color'])): ?>
@@ -150,6 +148,7 @@ if (!isset($shippingOptions[$selectedShipping])) {
         </div>
       <?php endforeach; ?>
       <div class="order-summary-line"><span><?= e(t('order_success.subtotal')) ?></span><span><?= format_rupiah($data['subtotal'] ?? 0) ?></span></div>
+      <div class="order-summary-line" data-voucher-discount-row hidden><span data-voucher-discount-label><?= e(t('checkout.voucher')) ?></span><span data-voucher-discount-display>-Rp 0</span></div>
       <div class="order-summary-line"><span><?= e(t('shipping.cost')) ?></span><span data-shipping-display><?= format_rupiah($shippingOptions[$selectedShipping]['cost'] ?? 0) ?></span></div>
       <p class="price" style="font-size:20px;margin-top:16px;"><?= e(t('checkout.total')) ?> <span data-total-display><?= format_rupiah($data['subtotal'] ?? 0) ?></span></p>
       <p class="field-note"><?= e(t('shipping.note')) ?></p>

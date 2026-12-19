@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600" role="img" aria-label="No product image">
+  <rect width="600" height="600" fill="#F2E4D1"/>
+  <rect x="28" y="28" width="544" height="544" rx="18" fill="none" stroke="#DFCBB0" stroke-width="2" stroke-dasharray="8 8"/>
+  <g fill="none" stroke="#8C5A68" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity="0.72">
+    <path d="M300 198c0-20 15-34 33-34 18 0 31 13 31 29 0 15-10 25-28 33l-36 16v18"/>
+    <path d="M300 260 154 344c-12 7-7 25 7 25h278c14 0 19-18 7-25L300 260Z"/>
+  </g>
+  <text x="300" y="424" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="22" font-weight="700" letter-spacing="4" fill="#6E3B4B">FASHIONIA</text>
+  <text x="300" y="454" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="500" letter-spacing="1.5" fill="#8E757D">NO IMAGE AVAILABLE</text>
+</svg>

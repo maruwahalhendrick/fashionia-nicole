@@ -39,7 +39,7 @@ while ($res && ($row = mysqli_fetch_assoc($res))) {
         'product_name' => (string) $row['product_name'],
         'category_name' => (string) ($row['category_name'] ?? ''),
         'price_formatted' => format_rupiah($row['price']),
-        'image' => (string) ($row['image'] ?? ''),
+        'image' => basename(product_image_url($row['image'] ?? '', false)),
         'stock' => (int) $row['stock'],
     ];
 }

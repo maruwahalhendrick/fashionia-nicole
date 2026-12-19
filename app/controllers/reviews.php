@@ -33,12 +33,13 @@ $reviewedIds = array_map(static fn (array $r): int => (int) $r['product_id'], $m
 $toReview = [];
 $pStmt = mysqli_prepare(
     $conn,
-    'SELECT DISTINCT p.product_id, p.product_name, p.image
+    'SELECT p.product_id, p.product_name, p.image, MAX(o.order_id) AS last_order_id
      FROM orders o
      JOIN order_items oi ON o.order_id = oi.order_id
      JOIN products p ON oi.product_id = p.product_id
      WHERE o.user_id = ? AND o.order_status <> \'Cancelled\'
-     ORDER BY o.order_id DESC'
+     GROUP BY p.product_id, p.product_name, p.image
+     ORDER BY last_order_id DESC'
 );
 mysqli_stmt_bind_param($pStmt, 'i', $userId);
 mysqli_stmt_execute($pStmt);
