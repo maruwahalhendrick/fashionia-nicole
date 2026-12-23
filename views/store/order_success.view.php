@@ -22,8 +22,13 @@ $order = $data['order'] ?? null;
     <p style="margin:14px 0 8px;"><?= e(t('order_success.payment_method')) ?> <strong><?= e(payment_method_label((string) ($order['payment_method'] ?? 'COD'))) ?></strong> (<?= e(status_label((string) ($order['payment_status'] ?? 'Pending'))) ?>)</p>
     <?php $paymentOrder = $order; require APP_ROOT . '/views/store/_payment_details.view.php'; ?>
 
-    <?php $method = (string) ($order['payment_method'] ?? 'COD'); ?>
-    <?php if (in_array($method, ['Bank Transfer', 'E-Wallet'], true)): ?>
+    <?php
+      $method = (string) ($order['payment_method'] ?? 'COD');
+      $proofBlocked = (($order['order_status'] ?? '') === 'Cancelled')
+          || (($order['payment_status'] ?? 'Pending') === 'Failed')
+          || is_payment_expired($order);
+    ?>
+    <?php if (in_array($method, ['Bank Transfer', 'E-Wallet'], true) && !$proofBlocked): ?>
       <div class="proof-box">
         <h2 style="font-size:17px;margin-bottom:6px;"><?= e(t('order_success.upload_heading')) ?></h2>
         <p class="field-note" style="margin-bottom:10px;"><?= e(t('order_success.upload_hint')) ?></p>

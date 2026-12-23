@@ -24,7 +24,7 @@ if ($orderNumber === '') {
 if ($role === 'admin') {
     $stmt = mysqli_prepare(
         $conn,
-        'SELECT o.order_id, p.payment_method, p.proof_image
+        'SELECT o.order_id, o.order_status, o.created_at, p.payment_method, p.payment_status, p.proof_image
          FROM orders o LEFT JOIN payments p ON o.order_id = p.order_id
          WHERE o.order_number = ?'
     );
@@ -32,7 +32,7 @@ if ($role === 'admin') {
 } else {
     $stmt = mysqli_prepare(
         $conn,
-        'SELECT o.order_id, p.payment_method, p.proof_image
+        'SELECT o.order_id, o.order_status, o.created_at, p.payment_method, p.payment_status, p.proof_image
          FROM orders o LEFT JOIN payments p ON o.order_id = p.order_id
          WHERE o.order_number = ? AND o.user_id = ?'
     );
@@ -51,6 +51,12 @@ if (!$order) {
 
 if (!in_array((string) ($order['payment_method'] ?? ''), ['Bank Transfer', 'E-Wallet'], true)) {
     set_flash('error', t('flash.proof.cod_not_allowed'));
+    header('Location: ' . $redirect);
+    exit();
+}
+
+if ($role !== 'admin' && (($order['order_status'] ?? '') === 'Cancelled' || ($order['payment_status'] ?? 'Pending') === 'Failed' || is_payment_expired($order))) {
+    set_flash('error', t('flash.proof.expired'));
     header('Location: ' . $redirect);
     exit();
 }

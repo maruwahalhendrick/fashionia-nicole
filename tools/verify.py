@@ -8,24 +8,24 @@ DB = W / "db.sqlite"; SESS = W / "sess"; SESS.mkdir(exist_ok=True)
 
 schema = """
 CREATE TABLE addresses (address_id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INT, recipient_name TEXT, phone TEXT, full_address TEXT, city TEXT);
-CREATE TABLE banners (banner_id INTEGER PRIMARY KEY AUTOINCREMENT, banner_title TEXT, banner_image TEXT, banner_link TEXT, start_date TEXT, end_date TEXT, status TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
-CREATE TABLE carts (cart_id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INT, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE banners (banner_id INTEGER PRIMARY KEY AUTOINCREMENT, banner_title TEXT, banner_image TEXT, banner_link TEXT, start_date TEXT, end_date TEXT, status TEXT, created_at TEXT DEFAULT (datetime('now','localtime')));
+CREATE TABLE carts (cart_id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INT, created_at TEXT DEFAULT (datetime('now','localtime')));
 CREATE TABLE cart_items (cart_item_id INTEGER PRIMARY KEY AUTOINCREMENT, cart_id INT, product_id INT, quantity INT DEFAULT 1, selected_size TEXT, selected_color TEXT);
 CREATE TABLE categories (category_id INTEGER PRIMARY KEY AUTOINCREMENT, category_name TEXT);
-CREATE TABLE orders (order_id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INT, address_id INT, order_number TEXT UNIQUE, voucher_code TEXT, discount_amount REAL DEFAULT 0, shipping_method TEXT NOT NULL DEFAULT 'pickup', shipping_cost REAL DEFAULT 0, total_amount REAL, order_status TEXT DEFAULT 'Pending', tracking_number TEXT, courier TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
-CREATE TABLE order_status_logs (log_id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INT, status TEXT, note TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE orders (order_id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INT, address_id INT, order_number TEXT UNIQUE, voucher_code TEXT, discount_amount REAL DEFAULT 0, shipping_method TEXT NOT NULL DEFAULT 'pickup', shipping_cost REAL DEFAULT 0, total_amount REAL, order_status TEXT DEFAULT 'Pending', tracking_number TEXT, courier TEXT, created_at TEXT DEFAULT (datetime('now','localtime')));
+CREATE TABLE order_status_logs (log_id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INT, status TEXT, note TEXT, created_at TEXT DEFAULT (datetime('now','localtime')));
 CREATE TABLE order_items (order_item_id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INT, product_id INT, product_name TEXT, quantity INT, price REAL, cost_price REAL DEFAULT 0, selected_size TEXT, selected_color TEXT);
 CREATE TABLE payments (payment_id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INT, payment_method TEXT, payment_status TEXT DEFAULT 'Pending', payment_date TEXT, proof_image TEXT);
-CREATE TABLE products (product_id INTEGER PRIMARY KEY AUTOINCREMENT, category_id INT, product_name TEXT, description TEXT, price REAL, cost_price REAL DEFAULT 0, stock INT DEFAULT 0, image TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE products (product_id INTEGER PRIMARY KEY AUTOINCREMENT, category_id INT, product_name TEXT, description TEXT, price REAL, cost_price REAL DEFAULT 0, stock INT DEFAULT 0, image TEXT, created_at TEXT DEFAULT (datetime('now','localtime')));
 CREATE TABLE product_images (image_id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INT, image_name TEXT);
-CREATE TABLE promotions (promotion_id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INT, promotion_name TEXT, description TEXT, discount_type TEXT, discount_value REAL, start_date TEXT, end_date TEXT, status TEXT DEFAULT 'active', created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE promotions (promotion_id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INT, promotion_name TEXT, description TEXT, discount_type TEXT, discount_value REAL, start_date TEXT, end_date TEXT, status TEXT DEFAULT 'active', created_at TEXT DEFAULT (datetime('now','localtime')));
 CREATE TABLE product_variants (variant_id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INT, size TEXT, price REAL, stock INT NOT NULL DEFAULT 0, UNIQUE(product_id,size));
 CREATE TABLE product_colors (color_id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INT, color_name TEXT, UNIQUE(product_id,color_name));
 CREATE TABLE product_color_images (color_image_id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INT, color_name TEXT, image_name TEXT, sort_order INT DEFAULT 1);
-CREATE TABLE users (user_id INTEGER PRIMARY KEY AUTOINCREMENT, full_name TEXT, email TEXT UNIQUE, password TEXT, phone TEXT, role TEXT DEFAULT 'customer', created_at TEXT DEFAULT CURRENT_TIMESTAMP);
-CREATE TABLE vouchers (voucher_id INTEGER PRIMARY KEY AUTOINCREMENT, voucher_code TEXT UNIQUE, description TEXT, discount_type TEXT, discount_value REAL, minimum_purchase REAL DEFAULT 0, start_date TEXT, end_date TEXT, usage_limit INT, status TEXT DEFAULT 'active', created_at TEXT DEFAULT CURRENT_TIMESTAMP);
-CREATE TABLE wishlists (wishlist_id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INT, product_id INT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(user_id, product_id));
-CREATE TABLE product_reviews (review_id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INT, user_id INT, rating INT, fit_score TEXT DEFAULT 'true', comment TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(user_id, product_id));
+CREATE TABLE users (user_id INTEGER PRIMARY KEY AUTOINCREMENT, full_name TEXT, email TEXT UNIQUE, password TEXT, phone TEXT, role TEXT DEFAULT 'customer', created_at TEXT DEFAULT (datetime('now','localtime')));
+CREATE TABLE vouchers (voucher_id INTEGER PRIMARY KEY AUTOINCREMENT, voucher_code TEXT UNIQUE, description TEXT, discount_type TEXT, discount_value REAL, minimum_purchase REAL DEFAULT 0, start_date TEXT, end_date TEXT, usage_limit INT, status TEXT DEFAULT 'active', created_at TEXT DEFAULT (datetime('now','localtime')));
+CREATE TABLE wishlists (wishlist_id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INT, product_id INT, created_at TEXT DEFAULT (datetime('now','localtime')), UNIQUE(user_id, product_id));
+CREATE TABLE product_reviews (review_id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INT, user_id INT, rating INT, fit_score TEXT DEFAULT 'true', comment TEXT, created_at TEXT DEFAULT (datetime('now','localtime')), UNIQUE(user_id, product_id));
 """
 con = sqlite3.connect(DB); con.executescript(schema)
 sql = (REPO / "database/db_sales_retail.sql").read_text()
@@ -213,7 +213,9 @@ try:
     for p in (f"/order_success.php?order={num}", "/my_orders.php", f"/track_order.php?order={num}"):
         s, _, h = req(cu, p); check(f"customer page {p.split('?')[0]}", s == 200 and num in h)
     _, _, h = req(cu, f"/order_success.php?order={num}")
-    check("e-wallet order shows mock QRIS QR payload", "data-qr-payload" in h and "FASHIONIA-QRIS" in h)
+    pay_init = q("select payment_status, payment_date from payments where order_id=?", (o["order_id"],))
+    check("e-wallet order starts Pending until admin verifies", pay_init and pay_init[0]["payment_status"] == "Pending" and not pay_init[0]["payment_date"])
+    check("e-wallet order shows mock QRIS QR payload and validity countdown", "data-qr-payload" in h and "FASHIONIA-QRIS" in h and "data-payment-countdown" in h)
 
     # Partial checkout: only checked items are ordered, unchecked items stay in cart
     for pid in ("3", "4"):
@@ -269,8 +271,8 @@ try:
     tproof = tok(hproof)
     png_1x1 = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Z1X0AAAAASUVORK5CYII=")
     s_up, hd_up, _ = post_file(cu, "/upload_payment_proof.php", [("csrf_token", tproof), ("order_number", num)], ("proof", "proof.png", png_1x1, "image/png"))
-    proof_row = q("select proof_image from payments where order_id=?", (o["order_id"],))
-    check("payment proof upload stores file", s_up == 302 and proof_row and proof_row[0]["proof_image"] and (REPO / "uploads/proofs" / proof_row[0]["proof_image"]).is_file())
+    proof_row = q("select proof_image, payment_status from payments where order_id=?", (o["order_id"],))
+    check("payment proof upload stores file and keeps Pending status", s_up == 302 and proof_row and proof_row[0]["proof_image"] and proof_row[0]["payment_status"] == "Pending" and (REPO / "uploads/proofs" / proof_row[0]["proof_image"]).is_file())
     if proof_row and proof_row[0]["proof_image"]:
         proof_path = REPO / "uploads/proofs" / proof_row[0]["proof_image"]
         if proof_path.is_file(): proof_path.unlink()
@@ -320,9 +322,12 @@ try:
         s, _, h = req(ad, f"/admin/{p}.php")
         bad = re.search(r"Fatal error|Parse error|Warning:|Notice:|Uncaught|Unknown column|no such column", h)
         check(f"admin/{p}.php renders", s == 200 and not bad)
-    _, _, h = req(ad, "/admin/sales_profit.php?start_date=2026-12-01&end_date=2026-12-31")
-    check("sales/profit exact figures (paid orders only: omzet+HPP+laba)", "3.747.500" in h)
+    _, _, h_pre = req(ad, "/admin/sales_profit.php?start_date=2026-12-01&end_date=2026-12-31")
+    check("unverified e-wallet order excluded from sales/profit before admin approval", "3.747.500" not in h_pre)
     _, _, h = req(ad, "/admin/orders.php"); t = tok(h)
+    req(ad, "/admin/orders.php", {"csrf_token": t, "order_id": str(o["order_id"]), "order_status": "Processing", "payment_status": "Paid"})
+    _, _, h_sp = req(ad, "/admin/sales_profit.php?start_date=2026-12-01&end_date=2026-12-31")
+    check("sales/profit exact figures after admin marks order Paid", "3.747.500" in h_sp)
     check("orders view has details + csrf + order_status/payment_status fields", "order-details" in h and 'name="order_status"' in h and 'name="payment_status"' in h)
     req(ad, "/admin/orders.php", {"csrf_token": t, "order_id": str(ship_oid), "order_status": "Processing", "payment_status": "Pending", "courier": "JNE", "tracking_number": "JNEQA123"})
     ship_upd = q("select order_status, courier, tracking_number from orders where order_id=?", (ship_oid,))

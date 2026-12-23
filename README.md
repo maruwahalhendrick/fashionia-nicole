@@ -1,8 +1,9 @@
-# Fashionia: Web-Based Fashion Retail Information System
+# Fashionia: Web-Based Product Catalog and Order Management System
 
+**Thesis Title:** Development of a Web-Based Product Catalog and Order Management System for a Social Media Retail Business  
 **Author:** Nicole  
 **Project Type:** Undergraduate Thesis Project (Information Systems, International Program)  
-**Baseline Version:** v13 (Commit `668c56c`)  
+**Current Version:** v23 (Updated from v13 baseline `668c56c`)  
 **Technology Stack:** PHP 8.2+ (Native MySQLi), MariaDB 10.4+, HTML5, CSS3, Vanilla JavaScript  
 **Development Environment:** Windows 10/11, XAMPP (Apache and MariaDB), Microsoft Edge and Google Chrome
 
@@ -32,10 +33,10 @@ Live interface screenshots (Storefront Home, Product Detail, Checkout, and Admin
 
 ### Administration Panel
 - **Separate Authentication:** Admin access is isolated at `/admin/login.php` with strict role checks.
-- **Dashboard Overview:** Summarizes revenue, profit, order volume, low-stock alerts, and customer counts.
-- **Product and Variant Management:** Supports product CRUD, gallery uploads, per-size stock and pricing, and per-color image management.
-- **Order and Delivery Operations:** Enables payment verification, courier and tracking number entry, status history logging, and automatic restocking upon cancellation.
-- **Inventory, Marketing, Reviews, and Reports:** Provides stock monitoring, product-scoped promotions, voucher management, review moderation, customer summaries, and printable sales profit reports.
+- **Dashboard Overview & Sales Analytics:** Summarizes revenue, profit, AOV, profit margin, order volume, low-stock alerts, customer counts, and 4 native SVG analytics charts (14-day revenue/profit trend, order status donut, payment method breakdown, and top-performing products).
+- **Product and Variant Management:** Supports 4-section product CRUD with inline validation, thousand-separator price inputs, localStorage draft auto-save, fallback placeholder imagery (`placeholder-product.svg`), gallery uploads, per-size stock and pricing, and unified per-color media cards with quick remove.
+- **Order and Delivery Operations:** Enables live search filtering, quick status pills, payment verification, courier and tracking number entry, status history logging, and automatic restocking upon cancellation.
+- **Inventory, Marketing, Reviews, and Reports:** Provides live-searchable stock monitoring with per-size variant pills, product-scoped promotions and vouchers (create/toggle/delete), review moderation, customer summaries, clickable Store Preview, and printable sales profit reports.
 
 ## 4. Architecture and Directory Structure
 
@@ -60,7 +61,7 @@ fashionia-nicole/
 ├── tools/                                # Automated E2E verification suite (114 checks)
 ├── README.md                             # Project overview and setup guide
 ├── DOCUMENTATION.md                      # Academic technical specification and data dictionary
-└── CHANGELOG.md                          # Version history from v1 to v13
+└── CHANGELOG.md                          # Version history from v1 to v23
 ```
 
 ## 5. Local Installation (Windows, XAMPP, and MariaDB)
@@ -88,7 +89,7 @@ Run the command below from Windows PowerShell or Command Prompt (ensure PHP and 
 python tools/verify.py
 ```
 
-Expected output at baseline `668c56c`: **114 checks passed, 0 failed, and 0 PHP errors.**
+Expected output: **114 checks passed, 0 failed, and 0 PHP errors.**
 
 Manual browser verification was performed on **Windows** using **Microsoft Edge** and **Google Chrome** against the local XAMPP server.
 

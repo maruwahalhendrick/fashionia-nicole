@@ -1,8 +1,9 @@
 # Fashionia System Documentation and Technical Specification
 
+**Thesis Title:** Development of a Web-Based Product Catalog and Order Management System for a Social Media Retail Business  
 **Author:** Nicole  
 **Program:** Undergraduate Information Systems (International Class)  
-**System Version:** v13 (Commit `668c56c`)  
+**System Version:** v23  
 **Database Engine:** MariaDB 10.4+ / MySQL (`db_sales_retail`, 19 tables)  
 **Target Environment:** Windows 10/11, XAMPP (Apache + PHP 8.2+ + MariaDB), Microsoft Edge and Google Chrome
 
@@ -52,11 +53,11 @@ Business rules such as promotion matching, voucher validation, and stock deducti
 - **Account Lifecycle (`register.php`, `login.php`, `logout.php`, `forgot_password.php`, `reset_password.php`):** Secure registration, role-scoped login, and password reset.
 
 ### 3.2 Administration Panel (11 Controllers, 11 Views)
-- **Dashboard (`admin/dashboard.php`):** Displays KPI cards, recent orders, and low-stock alerts.
-- **Product Management (`admin/products.php`):** Manages products, base images, multi-image galleries, per-size stock and prices, color options, and per-color image assignments.
+- **Dashboard (`admin/dashboard.php`):** Displays KPI cards (revenue, profit, order count, AOV, profit margin, low/out-of-stock, customers), 4 native SVG analytics charts (14-day revenue & profit trend, order status donut, payment method breakdown, top 5 products), recent orders, and low-stock alerts.
+- **Product Management (`admin/products.php`):** Structured 4-section form with inline validation, thousand-separator price inputs, draft auto-save, automatic fallback placeholder (`placeholder-product.svg`), live table search, multi-image galleries, per-size stock/prices, and unified per-color image cards with one-click color removal.
 - **Order and Logistics (`admin/orders.php`, `admin/logistics.php`):** Handles payment status confirmation, shipping courier assignment, tracking numbers, status audit logs, and cancellation restocking.
 - **Inventory (`admin/inventory.php`, `admin/update_stock.php`):** Monitors stock levels and enforces variant-level editing for multi-size items.
-- **Marketing (`admin/marketing.php`):** Manages product-specific or store-wide promotions and discount vouchers.
+- **Marketing (`admin/marketing.php`):** Manages product-specific or store-wide promotions and discount vouchers with inline validation, auto-uppercase voucher codes, active/inactive toggles, and deletion.
 - **Reviews, Customers, Sales Profit, and Store Preview (`admin/reviews.php`, `admin/customers.php`, `admin/sales_profit.php`, `admin/store_preview.php`):** Supports review moderation, customer order summaries, date-filtered revenue and COGS profit reports, and live storefront previews.
 
 ## 4. Database Design and Data Dictionary (19 Tables)
@@ -114,7 +115,7 @@ The relational schema in `database/db_sales_retail.sql` consists of 19 InnoDB ta
 - **XSS Mitigation:** All dynamic HTML output passes through the `e()` helper (`htmlspecialchars` with `ENT_QUOTES` and UTF-8).
 - **Authentication Hardening:** Passwords use `password_hash()` and `password_verify()`. Login triggers `session_regenerate_id(true)`, and session cookies enforce `HttpOnly` and `SameSite=Lax`.
 - **Role Isolation:** Customer and administrator authentication flows are separated and enforce explicit role checks on every protected route.
-- **Upload Validation:** Product images and payment proofs are validated by real MIME type (`finfo` with `getimagesize()` fallback), allowed extensions, and a 2 MB size limit.
+- **Upload Validation & Directory Hardening:** Product images and payment proofs are validated by real MIME type (`finfo` with `getimagesize()` fallback), allowed extensions, and a 2 MB size limit. Internal directories (`config/`, `database/`, `includes/`, `app/`) deny direct HTTP access via `.htaccess`, while `uploads/` and `img/` disable directory indexing and script execution.
 
 ## 7. Automated Verification Summary
 

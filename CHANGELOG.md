@@ -2,6 +2,13 @@
 
 All notable system updates for the Fashionia thesis project are documented in this file.
 
+## [v24] 2026-12-23
+- Changed order payment status to always start as `Pending` until admin verifies it, for all payment methods.
+- Added payment validity windows: 15 minutes for E-Wallet/QRIS and 24 hours for Bank Transfer, with a countdown, expiry label, and blocked proof upload after expiry.
+- Added `.htaccess` deny rules for internal folders (`app/`, `config/`, `database/`, `includes/`, `img/`, `uploads/`) on Apache.
+- Updated payment details, order success, translations, documentation, and verification suite (116 checks).
+- Fixed the verify harness SQLite timestamp defaults to use local time so expiry checks match the app timezone.
+
 ## [v22] 2026-12-19
 - Applied the full audit and UX patch: strict-mode-safe SQL queries (explicit GROUP BY columns, payment status filter, review ordering), variant stock availability in cart, and wishlist state on the storefront.
 - Added fallback placeholder image handling for products without an image (`img/placeholder-product.svg`).

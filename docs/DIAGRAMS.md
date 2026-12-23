@@ -1,7 +1,8 @@
 # Fashionia System Diagrams
 
+**Thesis Title:** Development of a Web-Based Product Catalog and Order Management System for a Social Media Retail Business  
 **Author:** Nicole  
-**Baseline:** v13 (Commit `668c56c`)
+**Version:** v23
 
 All diagrams below use Mermaid syntax. They render natively on GitHub and can be exported as high-resolution PNG or SVG figures for Chapter 3 (System Analysis and Design) of the thesis.
 

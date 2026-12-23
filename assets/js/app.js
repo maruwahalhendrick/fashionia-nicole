@@ -129,6 +129,44 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  // Live payment validity countdown (QRIS 15m / Bank Transfer 24h)
+  document.querySelectorAll('[data-payment-countdown]').forEach((bar) => {
+    const expiresTs = Number(bar.dataset.expiresTs || 0);
+    if (!expiresTs) return;
+    const display = bar.querySelector('[data-countdown-display]');
+    const box = bar.closest('[data-payment-box]');
+    const activeBody = box?.querySelector('[data-payment-active-body]');
+    const expiredMsg = box?.querySelector('[data-payment-expired-msg]');
+    const formatDuration = (sec) => {
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      const pad = (n) => String(n).padStart(2, '0');
+      return h > 0 ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+    };
+    const tick = () => {
+      const remaining = Math.floor(expiresTs - Date.now() / 1000);
+      if (remaining <= 0) {
+        bar.classList.add('is-expired');
+        if (box) box.classList.add('is-expired');
+        if (display) {
+          display.textContent = bar.dataset.expiredLabel || 'Expired';
+          display.className = 'badge badge-failed';
+        }
+        if (activeBody) activeBody.hidden = true;
+        if (expiredMsg) expiredMsg.hidden = false;
+        return false;
+      }
+      if (display) display.textContent = formatDuration(remaining);
+      return true;
+    };
+    if (tick()) {
+      const interval = setInterval(() => {
+        if (!tick()) clearInterval(interval);
+      }, 1000);
+    }
+  });
+
   const setAdminMenu = (open) => {
     document.body.classList.toggle('admin-menu-open', open);
     document.querySelector('[data-admin-open]')?.setAttribute('aria-expanded', String(open));

@@ -248,10 +248,9 @@ try {
     mysqli_stmt_close($variantLookupStmt);
     mysqli_stmt_close($variantStockStmt);
 
-    // 5. Save simulated payment status
-    $isPrepaid = in_array($paymentMethod, ['Bank Transfer', 'E-Wallet'], true);
-    $paymentStatus = $isPrepaid ? 'Paid' : 'Pending';
-    $paymentDate = $isPrepaid ? date('Y-m-d H:i:s') : null;
+    // 5. Save initial payment status (always Pending until verified by Admin)
+    $paymentStatus = 'Pending';
+    $paymentDate = null;
 
     $payStmt = mysqli_prepare(
         $conn,

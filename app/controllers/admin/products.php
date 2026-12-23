@@ -763,6 +763,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     mysqli_stmt_execute($wDel);
                     mysqli_stmt_close($wDel);
 
+                    $promoDel = mysqli_prepare($conn, 'DELETE FROM promotions WHERE product_id = ?');
+                    mysqli_stmt_bind_param($promoDel, 'i', $productId);
+                    mysqli_stmt_execute($promoDel);
+                    mysqli_stmt_close($promoDel);
+
                     $pDel = mysqli_prepare($conn, 'DELETE FROM products WHERE product_id = ?');
                     mysqli_stmt_bind_param($pDel, 'i', $productId);
                     mysqli_stmt_execute($pDel);
